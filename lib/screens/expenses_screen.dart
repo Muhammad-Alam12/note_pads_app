@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/ad_service.dart';
 import '../services/export_service.dart';
 import '../services/media_service.dart';
 import '../services/pdf_service.dart';
@@ -45,6 +46,7 @@ class ExpensesScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Expenses')),
     body: const ExpensesBody(),
+    bottomNavigationBar: const AdBanner(AdSlot.bannerMoney),
   );
 }
 

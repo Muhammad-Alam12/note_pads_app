@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../store.dart';
+import 'ad_service.dart';
 
 /// Copies picked photos into the app's own folder so they survive.
 class MediaService {
@@ -17,6 +18,7 @@ class MediaService {
   }
 
   static Future<String?> pickImage({required bool camera}) async {
+    AdService.skipNextResume();
     final x = await _picker.pickImage(
       source: camera ? ImageSource.camera : ImageSource.gallery,
       imageQuality: 85,

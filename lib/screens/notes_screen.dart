@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/ad_service.dart';
 import '../services/export_service.dart';
 import '../store.dart';
 import '../utils/format.dart';
@@ -472,6 +473,7 @@ class _NotesScreenState extends State<NotesScreen> {
               ),
         body: Column(
           children: [
+            if (!_selecting) const AdBanner(AdSlot.bannerNotes),
             if (_view == NotesView.all && widget.fixedType == null)
               SizedBox(
                 height: 52,

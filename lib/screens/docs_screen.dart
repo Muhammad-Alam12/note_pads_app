@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../store.dart';
+import '../services/ad_service.dart';
 import '../utils/format.dart';
 import '../utils/markdown.dart';
 import '../utils/templates.dart';
@@ -51,7 +52,10 @@ Future<void> showTemplatePicker(BuildContext context) async {
                     margin: EdgeInsets.zero,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: () => Navigator.pop(ctx, t),
+                      onTap: () async {
+                        await AdService.interstitial(AdSlot.newDocument);
+                        if (ctx.mounted) Navigator.pop(ctx, t);
+                      },
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Column(
@@ -108,6 +112,7 @@ class _DocsScreenState extends State<DocsScreen> {
       appBar: AppBar(title: const Text('Documents')),
       body: Column(
         children: [
+          const AdBanner(AdSlot.bannerDocs),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(

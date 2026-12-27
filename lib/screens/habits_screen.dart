@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/ad_service.dart';
 import '../store.dart';
 import '../widgets/common.dart';
 
@@ -64,6 +65,7 @@ class HabitsScreen extends StatelessWidget {
     final doneToday = store.habits.where((h) => h.isDone(today)).length;
     return Scaffold(
       appBar: AppBar(title: const Text('Habit tracker')),
+      bottomNavigationBar: const AdBanner(AdSlot.bannerHabits),
       body: store.habits.isEmpty
           ? const EmptyState(
               icon: Icons.track_changes,

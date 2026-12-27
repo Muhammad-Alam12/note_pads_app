@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../store.dart';
 import '../widgets/brand.dart';
+import '../services/ad_service.dart';
 
 /// Shows the animated splash on every cold start, then the three-page
 /// onboarding once (first launch), then [home].
@@ -28,7 +29,13 @@ class _StartGateState extends State<StartGate> {
     final store = context.watch<AppStore>();
     final Widget child;
     if (!_splashDone) {
-      child = SplashScreen(key: const ValueKey('splash'), onDone: () => setState(() => _splashDone = true));
+      child = SplashScreen(
+        key: const ValueKey('splash'),
+        onDone: () async {
+          await AdService.appOpen(AdSlot.splash, wait: const Duration(seconds: 3));
+          if (mounted) setState(() => _splashDone = true);
+        },
+      );
     } else if (!store.settings.onboarded) {
       child = OnboardingScreen(
         key: const ValueKey('onboarding'),
@@ -263,15 +270,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     final store = context.read<AppStore>();
     final n = _name.text.trim();
     if (n.isNotEmpty) store.settings.userName = n;
+    if (_page == _pages.length - 1) await AdService.interstitial(AdSlot.onboarding);
     widget.onDone();
   }
 
   void _next() {
-    if (_page == _pages.length - 1) return _finish();
+    if (_page == _pages.length - 1) {
+      _finish();
+      return;
+    }
     _pc.nextPage(duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
   }
 

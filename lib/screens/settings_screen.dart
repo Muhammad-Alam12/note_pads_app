@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+import '../services/ad_service.dart';
 import '../services/backup_service.dart';
 import '../services/export_service.dart';
 import '../services/speech_service.dart';
@@ -22,6 +23,7 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _restore(BuildContext context) async {
     final store = context.read<AppStore>();
     try {
+      AdService.skipNextResume();
       final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
       if (files.isEmpty) return;
       final f = files.first;
@@ -96,6 +98,7 @@ class SettingsScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
+      bottomNavigationBar: const AdBanner(AdSlot.bannerSettings),
       body: ListView(
         children: [
           Card(
@@ -268,6 +271,60 @@ class SettingsScreen extends StatelessWidget {
                 store.changed();
               },
             ),
+          ),
+          const SectionTitle('Ads'),
+          SwitchListTile(
+            secondary: const Icon(Icons.campaign_outlined),
+            title: const Text('Show ads'),
+            subtitle: const Text('Turn every ad on or off'),
+            value: s.adsEnabled,
+            onChanged: (v) {
+              s.adsEnabled = v;
+              store.changed();
+            },
+          ),
+          ExpansionTile(
+            leading: const Icon(Icons.tune_rounded),
+            title: const Text('Choose where ads appear'),
+            subtitle: Text(
+              '${AdSlot.values.where((x) => !s.adsOff.contains(x.name)).length} of ${AdSlot.values.length} on',
+            ),
+            enabled: s.adsEnabled,
+            children: [
+              for (final kind in AdKind.values) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      switch (kind) {
+                        AdKind.appOpen => 'APP OPEN ADS',
+                        AdKind.interstitial => 'FULL-SCREEN ADS',
+                        AdKind.banner => 'BANNER ADS',
+                      },
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                for (final slot in AdSlot.values.where((x) => x.kind == kind))
+                  SwitchListTile(
+                    dense: true,
+                    title: Text(slot.label.replaceFirst('Banner: ', '')),
+                    value: s.adsEnabled && !s.adsOff.contains(slot.name),
+                    onChanged: s.adsEnabled
+                        ? (v) {
+                            v ? s.adsOff.remove(slot.name) : s.adsOff.add(slot.name);
+                            store.changed();
+                          }
+                        : null,
+                  ),
+              ],
+            ],
           ),
           const SectionTitle('Money'),
           ListTile(

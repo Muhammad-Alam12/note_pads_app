@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../models.dart';
+import 'ad_service.dart';
 import '../utils/format.dart';
 import '../utils/formula.dart';
 import '../utils/markdown.dart';
@@ -364,9 +365,13 @@ class PdfService {
     return _build('Khata Statement', '${p.name}  ·  generated ${dateTime(DateTime.now())}', body);
   }
 
-  static Future<void> printPdf(Uint8List bytes, String name) =>
-      Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
+  static Future<void> printPdf(Uint8List bytes, String name) {
+    AdService.skipNextResume();
+    return Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
+  }
 
-  static Future<void> sharePdf(Uint8List bytes, String name) =>
-      Printing.sharePdf(bytes: bytes, filename: '${safeFileName(name, 'document')}.pdf');
+  static Future<void> sharePdf(Uint8List bytes, String name) {
+    AdService.skipNextResume();
+    return Printing.sharePdf(bytes: bytes, filename: '${safeFileName(name, 'document')}.pdf');
+  }
 }

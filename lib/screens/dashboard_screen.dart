@@ -18,6 +18,7 @@ import 'settings_screen.dart';
 import 'sheet_editor.dart';
 import 'sheets_screen.dart';
 import 'today_screen.dart';
+import '../services/ad_service.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
@@ -200,7 +201,7 @@ class DashboardScreen extends StatelessWidget {
                     for (final q in quick)
                       Expanded(
                         child: InkResponse(
-                          onTap: q.$4,
+                          onTap: () => AdService.then(AdSlot.quickCreate, q.$4),
                           radius: 34,
                           child: Column(
                             children: [
@@ -240,6 +241,12 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Center(child: AdBanner(AdSlot.bannerHome)),
+              ),
+            ),
             const SliverToBoxAdapter(child: SectionTitle('Your desk')),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -251,7 +258,11 @@ class DashboardScreen extends StatelessWidget {
                     PaperCard(
                       spine: m.$4,
                       padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
-                      onTap: m.$5,
+                      onTap: () => AdService.then(switch (m.$2) {
+                        'Expenses' => AdSlot.expense,
+                        'Khata' => AdSlot.khata,
+                        _ => AdSlot.desk,
+                      }, m.$5),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

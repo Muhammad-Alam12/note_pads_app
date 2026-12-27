@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/ad_service.dart';
 import '../services/export_service.dart';
 import '../services/pdf_service.dart';
 import '../services/media_service.dart';
@@ -23,6 +24,7 @@ class KhataScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Khata book')),
     body: const KhataBody(),
+    bottomNavigationBar: const AdBanner(AdSlot.bannerMoney),
   );
 }
 

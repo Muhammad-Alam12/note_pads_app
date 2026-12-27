@@ -8,6 +8,7 @@ import '../services/pdf_service.dart';
 import '../store.dart';
 import '../utils/formula.dart';
 import '../widgets/common.dart';
+import '../services/ad_service.dart';
 
 /// Excel-style grid editor with a formula bar.
 class SheetEditor extends StatefulWidget {
@@ -106,6 +107,7 @@ class _SheetEditorState extends State<SheetEditor> {
 
   Future<void> _importCsv() async {
     try {
+      AdService.skipNextResume();
       final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'txt']);
       if (files.isEmpty) return;
       final f = files.first;

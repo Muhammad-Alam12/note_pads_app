@@ -5,6 +5,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 
 import '../store.dart';
 import 'media_service.dart';
+import 'ad_service.dart';
 
 class ScanResult {
   ScanResult(this.images, this.text, this.pdfPath);
@@ -17,6 +18,7 @@ class ScanResult {
 /// Everything runs offline on the phone.
 class ScanService {
   static Future<ScanResult?> scan() async {
+    AdService.skipNextResume();
     final scanner = DocumentScanner(
       options: DocumentScannerOptions(
         documentFormats: const {DocumentFormat.jpeg, DocumentFormat.pdf},

@@ -9,6 +9,7 @@ import '../models.dart';
 import '../utils/format.dart';
 import '../utils/formula.dart';
 import '../utils/markdown.dart';
+import 'ad_service.dart';
 
 /// Exports to Excel (.xlsx), CSV, Word (.doc), text and backups,
 /// then opens the system share sheet.
@@ -21,12 +22,14 @@ class ExportService {
   }
 
   static Future<void> _share(File f, String subject) async {
+    AdService.skipNextResume();
     await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: subject));
   }
 
   static Future<void> shareFile(String path, String subject) => _share(File(path), subject);
 
   static Future<void> shareText(String text, {String? subject}) async {
+    AdService.skipNextResume();
     await SharePlus.instance.share(ShareParams(text: text, subject: subject));
   }
 

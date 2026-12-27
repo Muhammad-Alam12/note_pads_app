@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../store.dart';
+import '../services/ad_service.dart';
 import '../utils/format.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
@@ -115,6 +116,7 @@ class _TodayScreenState extends State<TodayScreen> {
     }).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Today & calendar')),
+      bottomNavigationBar: const AdBanner(AdSlot.bannerHabits),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
         children: [

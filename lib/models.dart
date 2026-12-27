@@ -530,7 +530,9 @@ class AppSettings {
     this.lockOnResume = true,
     this.speechLocale = '',
     this.onboarded = false,
-  });
+    this.adsEnabled = true,
+    List<String>? adsOff,
+  }) : adsOff = adsOff ?? [];
   String themeMode;
   int seedColor;
   String pin;
@@ -551,6 +553,10 @@ class AppSettings {
   /// Onboarding finished (existing installs count as finished).
   bool onboarded;
 
+  /// Master switch for all ads, and the placements switched off one by one.
+  bool adsEnabled;
+  List<String> adsOff;
+
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode,
     'seedColor': seedColor,
@@ -567,6 +573,8 @@ class AppSettings {
     'lockOnResume': lockOnResume,
     'speechLocale': speechLocale,
     'onboarded': onboarded,
+    'adsEnabled': adsEnabled,
+    'adsOff': adsOff,
   };
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
     themeMode: j['themeMode'] as String? ?? 'system',
@@ -584,6 +592,8 @@ class AppSettings {
     lockOnResume: j['lockOnResume'] != false,
     speechLocale: j['speechLocale'] as String? ?? '',
     onboarded: j['onboarded'] != false,
+    adsEnabled: j['adsEnabled'] != false,
+    adsOff: List<String>.from(j['adsOff'] ?? const []),
   );
 }
 

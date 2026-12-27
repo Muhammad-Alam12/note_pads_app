@@ -7,6 +7,7 @@ import 'services/reminder_service.dart';
 import 'services/speech_service.dart';
 import 'services/widget_service.dart';
 import 'store.dart';
+import 'services/ad_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,7 @@ Future<void> main() async {
   SpeechService.defaultLocale = store.settings.speechLocale.isEmpty ? null : store.settings.speechLocale;
   ReminderService.init();
   BackupService.run(store);
+  AdService.init(store.settings);
   WidgetService.push(store);
   // Bill reminders for repeating expenses (9 AM on the next due day).
   for (final e in store.expenses.where((e) => e.repeats && !e.isIncome && e.nextDue != null)) {

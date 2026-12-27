@@ -16,6 +16,7 @@ import 'nav.dart';
 import 'notes_screen.dart';
 import 'sheet_editor.dart';
 import 'today_screen.dart';
+import '../services/ad_service.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -81,7 +82,10 @@ class HomeShellState extends State<HomeShell> {
     openNote(context, n);
   }
 
-  void go(int i) => setState(() => index = i);
+  Future<void> go(int i) async {
+    if (i != index) await AdService.interstitial(AdSlot.bottomNav);
+    if (mounted) setState(() => index = i);
+  }
 
   void _create() {
     final store = context.read<AppStore>();
@@ -130,7 +134,11 @@ class HomeShellState extends State<HomeShell> {
                       padding: const EdgeInsets.all(6),
                       onTap: () {
                         Navigator.pop(ctx);
-                        it.$4();
+                        AdService.then(switch (it.$2) {
+                          'Expense' => AdSlot.expense,
+                          'Khata' => AdSlot.khata,
+                          _ => AdSlot.quickCreate,
+                        }, it.$4);
                       },
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,

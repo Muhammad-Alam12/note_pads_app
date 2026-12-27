@@ -7,6 +7,7 @@ import 'screens/lock_screen.dart';
 import 'services/widget_service.dart';
 import 'store.dart';
 import 'widgets/brand.dart';
+import 'services/ad_service.dart';
 
 class NotePadsApp extends StatefulWidget {
   const NotePadsApp({super.key});
@@ -43,6 +44,7 @@ class _NotePadsAppState extends State<NotePadsApp> with WidgetsBindingObserver {
         store.unlocked = false;
         store.changed();
       }
+      if (away.inSeconds >= 5) AdService.appOpen(AdSlot.resume);
     }
   }
 
