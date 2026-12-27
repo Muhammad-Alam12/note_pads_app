@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/backup_service.dart';
 import '../services/export_service.dart';
+import '../services/speech_service.dart';
 import '../utils/format.dart';
 import '../store.dart';
 import '../widgets/common.dart';
@@ -247,6 +248,26 @@ class SettingsScreen extends StatelessWidget {
             title: Text('Private notes (${store.privateNotes.length})'),
             subtitle: const Text('Hidden from lists and search'),
             onTap: () => openPrivateNotes(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.record_voice_over_outlined),
+            title: const Text('Voice typing language'),
+            trailing: DropdownButton<String>(
+              value: s.speechLocale,
+              underline: const SizedBox(),
+              items: const [
+                DropdownMenuItem(value: '', child: Text('Phone default')),
+                DropdownMenuItem(value: 'en_US', child: Text('English')),
+                DropdownMenuItem(value: 'ur_PK', child: Text('اردو Urdu')),
+                DropdownMenuItem(value: 'hi_IN', child: Text('Hindi')),
+                DropdownMenuItem(value: 'ar_SA', child: Text('العربية Arabic')),
+              ],
+              onChanged: (v) {
+                s.speechLocale = v ?? '';
+                SpeechService.defaultLocale = s.speechLocale.isEmpty ? null : s.speechLocale;
+                store.changed();
+              },
+            ),
           ),
           const SectionTitle('Money'),
           ListTile(

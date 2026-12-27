@@ -10,7 +10,9 @@ import '../services/pdf_service.dart';
 import '../services/reminder_service.dart';
 import '../services/speech_service.dart';
 import '../store.dart';
+import '../utils/markdown.dart';
 import '../utils/format.dart';
+import 'nav.dart';
 import '../widgets/common.dart';
 import '../widgets/format_toolbar.dart';
 import '../widgets/rich_controller.dart';
@@ -48,6 +50,106 @@ class _NoteEditorState extends State<NoteEditor> {
     _openedTitle = n.title;
     _openedBody = n.body;
     _st.changed();
+  }
+
+  /// Opens the note named in a [[link]], offering to create it if missing.
+  Future<void> _openLink(String title) async {
+    _save();
+    final t = title.toLowerCase();
+    Note? target;
+    for (final x in _st.notes) {
+      if (!x.deleted && x.id != n.id && x.title.trim().toLowerCase() == t) {
+        target = x;
+        break;
+      }
+    }
+    if (target == null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Create "$title"?'),
+          content: const Text('No note with this title yet.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Create')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      target = _st.createNote(title: title);
+    }
+    if (mounted) await openNote(context, target);
+  }
+
+  Future<void> _insertLink() async {
+    final others = _st.activeNotes.where((x) => x.id != n.id && x.title.trim().isNotEmpty).toList();
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.6),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('Link to a new note…'),
+                onTap: () => Navigator.pop(ctx, '+'),
+              ),
+              for (final o in others)
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: Text(o.title),
+                  onTap: () => Navigator.pop(ctx, o.title),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pick == null || !mounted) return;
+    final title = pick == '+' ? await promptText(context, 'Note title') : pick;
+    if (title == null || title.trim().isEmpty) return;
+    TextOps(_body).insert('[[${title.trim()}]]');
+    _save();
+  }
+
+  /// "Linked from" list: notes that link to this one.
+  Widget _backlinks() {
+    final me = n.title.trim().toLowerCase();
+    if (me.isEmpty) return const SizedBox();
+    final from = _st.activeNotes
+        .where((x) => x.id != n.id && noteLinks(x.body).any((l) => l.toLowerCase() == me))
+        .toList();
+    if (from.isEmpty) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(),
+          Text(
+            'LINKED FROM',
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 1.4,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          for (final x in from)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.subdirectory_arrow_right_rounded, size: 18),
+              title: Text(x.title.isEmpty ? 'Untitled' : x.title),
+              onTap: () => openNote(context, x),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showVersions() async {
@@ -164,9 +266,19 @@ class _NoteEditorState extends State<NoteEditor> {
     store.saveNote(n);
   }
 
+  static final _rtlRe = RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]');
+  bool get _rtl {
+    final t = _body.text.trimLeft();
+    final firstStrong = RegExp(r'[A-Za-z\u0600-\u06FF]').firstMatch(t);
+    return firstStrong != null && _rtlRe.hasMatch(firstStrong.group(0)!);
+  }
+
+  bool _wasRtl = false;
+
   void _onBodyChanged(String _) {
     if (TextOps.continueList(_body, _lastBody)) {}
     _lastBody = _body.text;
+    if (_wasRtl != _rtl) setState(() => _wasRtl = _rtl);
     _save();
   }
 
@@ -820,10 +932,22 @@ class _NoteEditorState extends State<NoteEditor> {
                                       'Empty note — tap the pencil to write',
                                       style: TextStyle(color: cs.onSurfaceVariant),
                                     )
-                                  : MarkdownView(_body.text, onToggleCheck: _toggleCheckLine),
+                                  : Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        MarkdownView(
+                                          _body.text,
+                                          onToggleCheck: _toggleCheckLine,
+                                          onLink: _openLink,
+                                          collapsible: true,
+                                        ),
+                                        _backlinks(),
+                                      ],
+                                    ),
                             )
                           : TextField(
                               controller: _body,
+                              textDirection: _rtl ? TextDirection.rtl : null,
                               maxLines: null,
                               minLines: 12,
                               autofocus: _body.text.isEmpty && n.title.isEmpty,
@@ -843,7 +967,18 @@ class _NoteEditorState extends State<NoteEditor> {
                 ],
               ),
             ),
-            if (isText && !_preview) FormatToolbar(controller: _body, history: _history),
+            if (isText && !_preview)
+              FormatToolbar(
+                controller: _body,
+                history: _history,
+                extra: [
+                  IconButton(
+                    tooltip: 'Link to another note',
+                    icon: const Icon(Icons.link_rounded),
+                    onPressed: _insertLink,
+                  ),
+                ],
+              ),
             Material(
               color: (bg ?? cs.surfaceContainerLow),
               child: SafeArea(

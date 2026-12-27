@@ -8,6 +8,9 @@ class SpeechService {
 
   static bool get isListening => _stt.isListening;
 
+  /// Language for dictation, e.g. 'ur_PK' or 'en_US'; null = phone default.
+  static String? defaultLocale;
+
   static Future<bool> init() async {
     if (_available) return true;
     try {
@@ -29,7 +32,7 @@ class SpeechService {
         partialResults: true,
         listenMode: ListenMode.dictation,
         cancelOnError: true,
-        localeId: localeId,
+        localeId: localeId ?? defaultLocale,
         pauseFor: const Duration(seconds: 4),
         listenFor: const Duration(minutes: 2),
       ),

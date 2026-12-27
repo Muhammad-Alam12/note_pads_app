@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../services/auth_service.dart';
+import '../services/export_service.dart';
+import '../services/scan_service.dart';
 import '../store.dart';
+import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'doc_editor.dart';
 import 'khata_screen.dart';
@@ -59,9 +62,9 @@ Future<void> openNote(BuildContext context, Note n) async {
   }
 }
 
-Future<void> newNote(BuildContext context, NoteType type, {String? label, String body = ''}) async {
+Future<void> newNote(BuildContext context, NoteType type, {String? label, String body = '', String folder = ''}) async {
   final store = context.read<AppStore>();
-  final n = Note(id: newId(), type: type, body: body);
+  final n = Note(id: newId(), type: type, body: body, folder: folder);
   if (type == NoteType.checklist) n.items.add(ChecklistItem(text: ''));
   if (label != null) n.labels.add(label);
   store.notes.insert(0, n);
@@ -79,4 +82,33 @@ Future<void> openSearchHit(BuildContext context, SearchHit hit) async {
   } else if (item is KhataParty) {
     await push(context, PartyScreen(party: item));
   }
+}
+
+/// Scan paper with the camera, read its text (OCR) and save it as a note.
+Future<void> scanToNote(BuildContext context) async {
+  final store = context.read<AppStore>();
+  final r = await ScanService.scan();
+  if (!context.mounted) return;
+  if (r == null) {
+    toast(context, 'Scan cancelled or not supported on this phone');
+    return;
+  }
+  final n = Note(
+    id: newId(),
+    title: 'Scan ${shortDate(DateTime.now())}',
+    body: r.text.isEmpty ? '' : r.text,
+    images: r.images,
+  );
+  store.notes.insert(0, n);
+  store.changed();
+  if (r.pdfPath != null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(r.text.isEmpty ? 'Scanned. No text found.' : 'Scanned and text extracted'),
+        action: SnackBarAction(label: 'Share PDF', onPressed: () => ExportService.shareFile(r.pdfPath!, n.title)),
+        duration: const Duration(seconds: 6),
+      ),
+    );
+  }
+  await openNote(context, n);
 }

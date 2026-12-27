@@ -150,6 +150,7 @@ Future<String?> promptText(
   String initial = '',
   String hint = '',
   TextInputType? keyboard,
+  int maxLines = 1,
 }) async {
   final c = TextEditingController(text: initial);
   final r = await showDialog<String>(
@@ -159,9 +160,11 @@ Future<String?> promptText(
       content: TextField(
         controller: c,
         autofocus: true,
-        keyboardType: keyboard,
+        keyboardType: maxLines > 1 ? TextInputType.multiline : keyboard,
+        maxLines: maxLines,
+        minLines: 1,
         decoration: InputDecoration(hintText: hint),
-        onSubmitted: (v) => Navigator.pop(ctx, v),
+        onSubmitted: maxLines > 1 ? null : (v) => Navigator.pop(ctx, v),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),

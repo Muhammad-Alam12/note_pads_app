@@ -27,6 +27,7 @@ class NotesScreen extends StatefulWidget {
 class _NotesScreenState extends State<NotesScreen> {
   String _search = '';
   String? _label;
+  String? _folder;
   late NotesView _view = widget.initialView;
   bool _searching = false;
   final Set<String> _sel = {};
@@ -75,6 +76,13 @@ class _NotesScreenState extends State<NotesScreen> {
           n.hidden = hide;
           n.pinned = false;
         }
+      case 'folder':
+        final f = await pickFolder(context, allowManage: false, noneLabel: 'No folder');
+        if (f == null) return;
+        for (final n in list) {
+          n.folder = f;
+        }
+        if (context.mounted) toast(context, f.isEmpty ? 'Removed from folder' : 'Moved to $f');
       case 'label':
         final l = await showModalBottomSheet<String>(
           context: context,
@@ -170,6 +178,7 @@ class _NotesScreenState extends State<NotesScreen> {
           PopupMenuButton<String>(
             onSelected: (v) => _bulk(context, v, all),
             itemBuilder: (_) => [
+              const PopupMenuItem(value: 'folder', child: Text('Move to folder')),
               const PopupMenuItem(value: 'fav', child: Text('Favourite')),
               PopupMenuItem(value: 'archive', child: Text(_view == NotesView.archive ? 'Unarchive' : 'Archive')),
               PopupMenuItem(
@@ -217,6 +226,7 @@ class _NotesScreenState extends State<NotesScreen> {
         return store.queryNotes(
           search: _search,
           label: _label,
+          folder: _folder,
           type: widget.fixedType,
           favoritesOnly: _view == NotesView.favorites,
         );
@@ -247,7 +257,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 subtitle: Text(t.$3),
                 onTap: () {
                   Navigator.pop(ctx);
-                  newNote(context, t.$1, label: _label);
+                  newNote(context, t.$1, label: _label, folder: _folder ?? '');
                 },
               ),
           ],
@@ -390,6 +400,15 @@ class _NotesScreenState extends State<NotesScreen> {
                       _search = '';
                     }),
                   ),
+                  if (widget.fixedType == null && _view == NotesView.all)
+                    IconButton(
+                      tooltip: 'Folders',
+                      icon: Icon(_folder == null ? Icons.folder_outlined : Icons.folder_open_rounded),
+                      onPressed: () async {
+                        final f = await pickFolder(context, current: _folder);
+                        if (f != null) setState(() => _folder = f.isEmpty ? null : f);
+                      },
+                    ),
                   IconButton(
                     icon: Icon(grid ? Icons.view_agenda_outlined : Icons.grid_view),
                     tooltip: grid ? 'List view' : 'Grid view',
@@ -496,6 +515,18 @@ class _NotesScreenState extends State<NotesScreen> {
                   ],
                 ),
               ),
+            if (_folder != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: const Icon(Icons.folder_open_rounded, size: 18, color: Qalam.saffron),
+                    label: Text(_folder!),
+                    onDeleted: () => setState(() => _folder = null),
+                  ),
+                ),
+              ),
             if (_view == NotesView.trash && notes.isNotEmpty)
               const Padding(
                 padding: EdgeInsets.all(8),
@@ -535,6 +566,96 @@ class _NotesScreenState extends State<NotesScreen> {
       ),
     );
   }
+}
+
+/// Bottom sheet listing folders as a tree. Returns the chosen path,
+/// '' for "no folder", or null when dismissed.
+Future<String?> pickFolder(
+  BuildContext context, {
+  String? current,
+  bool allowManage = true,
+  String noneLabel = 'All notes',
+}) {
+  final store = context.read<AppStore>();
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        final folders = store.allFolders;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text('Folders', style: TextStyle(fontFamily: Qalam.serif, fontSize: 22)),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.all_inbox_rounded),
+                  title: Text(noneLabel),
+                  selected: current == null || current.isEmpty,
+                  onTap: () => Navigator.pop(ctx, ''),
+                ),
+                for (final f in folders)
+                  ListTile(
+                    contentPadding: EdgeInsets.only(left: 16.0 + 20 * (f.split('/').length - 1), right: 4),
+                    leading: Icon(
+                      current == f ? Icons.folder_open_rounded : Icons.folder_rounded,
+                      color: Qalam.saffron,
+                    ),
+                    title: Text(f.split('/').last),
+                    subtitle: f.contains('/') ? Text(f, style: const TextStyle(fontSize: 11)) : null,
+                    selected: current == f,
+                    trailing: allowManage
+                        ? PopupMenuButton<String>(
+                            onSelected: (v) async {
+                              if (v == 'sub') {
+                                final name = await promptText(ctx, 'New folder inside ${f.split('/').last}');
+                                if (name != null && name.trim().isNotEmpty) {
+                                  store.addFolder('$f/${name.trim()}');
+                                  set(() {});
+                                }
+                              } else if (v == 'delete') {
+                                if (await confirm(
+                                  ctx,
+                                  'Delete folder "${f.split('/').last}"?',
+                                  'Notes inside are kept and moved out of the folder.',
+                                )) {
+                                  store.deleteFolder(f);
+                                  set(() {});
+                                }
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'sub', child: Text('New sub-folder')),
+                              PopupMenuItem(value: 'delete', child: Text('Delete folder')),
+                            ],
+                          )
+                        : Text('${store.folderCount(f)}'),
+                    onTap: () => Navigator.pop(ctx, f),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.create_new_folder_outlined),
+                  title: const Text('New folder'),
+                  onTap: () async {
+                    final name = await promptText(ctx, 'New folder', hint: 'e.g. Work, Study/Semester 2');
+                    if (name != null && name.trim().isNotEmpty) {
+                      store.addFolder(name.trim());
+                      set(() {});
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Two-column staggered layout without extra packages.

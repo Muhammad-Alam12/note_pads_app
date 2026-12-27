@@ -111,6 +111,8 @@ class _ExpensesBodyState extends State<ExpensesBody> {
                   final period = monthLabel(_month);
                   try {
                     switch (v) {
+                      case 'sms':
+                        await addFromSms(context);
                       case 'budget':
                         await _budget(store);
                       case 'xlsx':
@@ -133,6 +135,7 @@ class _ExpensesBodyState extends State<ExpensesBody> {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'sms', child: Text('Add from bank / wallet SMS')),
                   PopupMenuItem(value: 'budget', child: Text('Set monthly budget')),
                   PopupMenuItem(value: 'xlsx', child: Text('Export month to Excel')),
                   PopupMenuItem(value: 'xlsxAll', child: Text('Export all to Excel')),
@@ -413,13 +416,40 @@ class _ExpensesBodyState extends State<ExpensesBody> {
   );
 }
 
-Future<void> showExpenseForm(BuildContext context, {Expense? existing}) {
+/// Paste a bank / JazzCash / Easypaisa SMS and turn it into an entry.
+Future<void> addFromSms(BuildContext context, [String? text]) async {
+  final t =
+      text ?? await promptText(context, 'Paste bank or wallet SMS', hint: 'e.g. Rs 1,250 debited at KFC…', maxLines: 5);
+  if (t == null || t.trim().isEmpty || !context.mounted) return;
+  final r = parseTransactionSms(t);
+  if (r == null) {
+    toast(context, "Couldn't find an amount in that message");
+    return;
+  }
+  final guess = parseVoiceMoney(r.merchant);
+  await showExpenseForm(
+    context,
+    draft: Expense(
+      id: '',
+      amount: r.amount,
+      isIncome: r.isIncome,
+      method: r.method,
+      note: r.merchant,
+      category: guess.category ?? (r.isIncome ? 'Other' : 'Shopping'),
+    ),
+  );
+}
+
+Future<void> showExpenseForm(BuildContext context, {Expense? existing, Expense? draft}) {
   final store = context.read<AppStore>();
-  final amount = TextEditingController(text: existing == null ? '' : existing.amount.toString());
-  final note = TextEditingController(text: existing?.note ?? '');
-  var isIncome = existing?.isIncome ?? false;
-  var category = existing?.category ?? 'Food';
-  var method = existing?.method ?? 'Cash';
+  final src = existing ?? draft;
+  final amount = TextEditingController(
+    text: src == null ? '' : src.amount.toStringAsFixed(src.amount % 1 == 0 ? 0 : 2),
+  );
+  final note = TextEditingController(text: src?.note ?? '');
+  var isIncome = src?.isIncome ?? false;
+  var category = src?.category ?? 'Food';
+  var method = src?.method ?? 'Cash';
   var date = existing?.date ?? DateTime.now();
   var repeat = existing?.repeat ?? 'none';
   String? photo = existing?.photo;

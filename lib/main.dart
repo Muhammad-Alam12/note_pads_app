@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'services/backup_service.dart';
 import 'services/reminder_service.dart';
+import 'services/speech_service.dart';
+import 'services/widget_service.dart';
 import 'store.dart';
 
 Future<void> main() async {
@@ -11,8 +13,10 @@ Future<void> main() async {
   final store = AppStore(FileStorage());
   await store.load();
   store.postRecurring();
+  SpeechService.defaultLocale = store.settings.speechLocale.isEmpty ? null : store.settings.speechLocale;
   ReminderService.init();
   BackupService.run(store);
+  WidgetService.push(store);
   // Bill reminders for repeating expenses (9 AM on the next due day).
   for (final e in store.expenses.where((e) => e.repeats && !e.isIncome && e.nextDue != null)) {
     final d = e.nextDue!;

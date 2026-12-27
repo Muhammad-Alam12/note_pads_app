@@ -48,6 +48,7 @@ class Note {
     this.favorite = false,
     this.hidden = false,
     this.checkedToBottom = false,
+    this.folder = '',
     List<NoteVersion>? versions,
     List<String>? labels,
     List<String>? images,
@@ -84,6 +85,9 @@ class Note {
 
   /// Checklist: move ticked items to the bottom automatically.
   bool checkedToBottom;
+
+  /// Folder path like "Work/Projects" ('' = no folder).
+  String folder;
 
   /// Earlier versions (newest first), kept so edits can be undone later.
   List<NoteVersion> versions;
@@ -125,6 +129,7 @@ class Note {
     'favorite': favorite,
     'hidden': hidden,
     'checkedToBottom': checkedToBottom,
+    'folder': folder,
     'versions': versions.map((v) => v.toJson()).toList(),
     'labels': labels,
     'images': images,
@@ -150,6 +155,7 @@ class Note {
     favorite: j['favorite'] == true,
     hidden: j['hidden'] == true,
     checkedToBottom: j['checkedToBottom'] == true,
+    folder: j['folder'] as String? ?? '',
     versions: ((j['versions'] as List?) ?? []).map((e) => NoteVersion.fromJson(Map<String, dynamic>.from(e))).toList(),
     labels: List<String>.from(j['labels'] ?? const []),
     images: List<String>.from(j['images'] ?? const []),
@@ -522,6 +528,7 @@ class AppSettings {
     this.autoBackup = true,
     this.lastBackup,
     this.lockOnResume = true,
+    this.speechLocale = '',
   });
   String themeMode;
   int seedColor;
@@ -537,6 +544,9 @@ class AppSettings {
   DateTime? lastBackup;
   bool lockOnResume;
 
+  /// Voice typing language ('' = phone default, 'ur_PK', 'en_US', …).
+  String speechLocale;
+
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode,
     'seedColor': seedColor,
@@ -551,6 +561,7 @@ class AppSettings {
     'autoBackup': autoBackup,
     'lastBackup': lastBackup?.toIso8601String(),
     'lockOnResume': lockOnResume,
+    'speechLocale': speechLocale,
   };
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
     themeMode: j['themeMode'] as String? ?? 'system',
@@ -566,6 +577,7 @@ class AppSettings {
     autoBackup: j['autoBackup'] != false,
     lastBackup: j['lastBackup'] == null ? null : _date(j['lastBackup']),
     lockOnResume: j['lockOnResume'] != false,
+    speechLocale: j['speechLocale'] as String? ?? '',
   );
 }
 

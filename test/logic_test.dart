@@ -196,4 +196,32 @@ void main() {
     d.skipped[Habit.key(DateTime(2026, 12, 26))] = 'sick';
     expect(d.streak(now), 2);
   });
+
+  test('folders filter notes including sub-folders, links are parsed', () {
+    final store = AppStore(MemoryStorage());
+    store.createNote(title: 'A').folder = 'Work';
+    store.createNote(title: 'B').folder = 'Work/Projects';
+    store.createNote(title: 'C');
+    store.addFolder('Study/ Sem 2 ');
+    expect(store.queryNotes(folder: 'Work').length, 2);
+    expect(store.queryNotes(folder: 'Work/Projects').single.title, 'B');
+    expect(store.allFolders, ['Study', 'Study/Sem 2', 'Work', 'Work/Projects']);
+    store.deleteFolder('Work');
+    expect(store.queryNotes(folder: 'Work'), isEmpty);
+    expect(noteLinks('see [[Plan A]] and [[ Budget ]]'), {'Plan A', 'Budget'});
+    expect(parseInline('go [[Plan]]').last.link, true);
+  });
+
+  test('bank and wallet SMS are read as transactions', () {
+    final a = parseTransactionSms('Rs.1,250.00 debited from A/C **1234 at KFC Gulberg on 27-Dec. Bal Rs 20,000')!;
+    expect(a.amount, 1250);
+    expect(a.isIncome, false);
+    expect(a.method, 'Bank');
+    expect(a.merchant, 'KFC Gulberg');
+    final b = parseTransactionSms('You have received Rs 5000 from Ali Khan via JazzCash. TID 123')!;
+    expect(b.isIncome, true);
+    expect(b.method, 'JazzCash');
+    expect(b.merchant, 'Ali Khan');
+    expect(parseTransactionSms('Meeting at 5 pm'), isNull);
+  });
 }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../store.dart';
 import '../services/share_intent_service.dart';
+import '../utils/voice_parse.dart';
 import '../widgets/brand.dart';
 import 'dashboard_screen.dart';
 import 'docs_screen.dart';
@@ -14,6 +15,7 @@ import 'money_screen.dart';
 import 'nav.dart';
 import 'notes_screen.dart';
 import 'sheet_editor.dart';
+import 'today_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -28,16 +30,49 @@ class HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
-    ShareIntentService.listen(_onShared);
+    ShareIntentService.listen(_onShared, onAction: _onAction);
     ShareIntentService.initial().then((t) {
       if (t != null && t.trim().isNotEmpty) _onShared(t);
     });
+    ShareIntentService.initialAction().then((a) {
+      if (a != null) WidgetsBinding.instance.addPostFrameCallback((_) => _onAction(a));
+    });
+  }
+
+  /// Home-screen widget buttons.
+  void _onAction(String a) {
+    if (!mounted) return;
+    switch (a) {
+      case 'note':
+        newNote(context, NoteType.text);
+      case 'list':
+        newNote(context, NoteType.checklist);
+      case 'voice':
+        newNote(context, NoteType.voice);
+      case 'expense':
+        showExpenseForm(context);
+    }
   }
 
   /// Text shared from another app becomes a new note.
-  void _onShared(String text) {
+  Future<void> _onShared(String text) async {
     if (!mounted) return;
     final store = context.read<AppStore>();
+    if (parseTransactionSms(text) != null) {
+      final asExpense = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Looks like a payment'),
+          content: const Text('Save it as an expense / income entry, or as a note?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Note')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Expense')),
+          ],
+        ),
+      );
+      if (asExpense == null || !mounted) return;
+      if (asExpense) return addFromSms(context, text);
+    }
     final lines = text.trim().split('\n');
     final first = lines.first.trim();
     final title = lines.length > 1 && first.length <= 80 ? first : '';
@@ -64,13 +99,16 @@ class HomeShellState extends State<HomeShell> {
       ),
       (Icons.receipt_long_rounded, 'Expense', Qalam.saffron, () => showExpenseForm(context)),
       (Icons.menu_book_rounded, 'Khata', const Color(0xFF5B5BA8), () => push(context, const KhataScreen())),
+      (Icons.document_scanner_rounded, 'Scan + OCR', const Color(0xFF8E8064), () => scanToNote(context)),
+      (Icons.calendar_month_rounded, 'Today', const Color(0xFFD97A3A), () => push(context, const TodayScreen())),
       (Icons.track_changes_rounded, 'Habit', const Color(0xFF7A9A3C), () => push(context, const HabitsScreen())),
     ];
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -80,16 +118,16 @@ class HomeShellState extends State<HomeShell> {
               const SizedBox(height: 16),
               GridView.count(
                 shrinkWrap: true,
-                crossAxisCount: 3,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.05,
+                crossAxisCount: 4,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.82,
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   for (final it in items)
                     PaperCard(
                       margin: EdgeInsets.zero,
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(6),
                       onTap: () {
                         Navigator.pop(ctx);
                         it.$4();
@@ -106,7 +144,12 @@ class HomeShellState extends State<HomeShell> {
                             child: Icon(it.$1, color: it.$3, size: 26),
                           ),
                           const SizedBox(height: 8),
-                          Text(it.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                            it.$2,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          ),
                         ],
                       ),
                     ),

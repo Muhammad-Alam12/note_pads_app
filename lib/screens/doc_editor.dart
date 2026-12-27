@@ -211,7 +211,7 @@ class _DocEditorState extends State<DocEditor> {
                                           ?.copyWith(fontWeight: FontWeight.w800),
                                     ),
                                   ),
-                                MarkdownView(_body.text),
+                                MarkdownView(_body.text, collapsible: true),
                               ],
                             ),
                           ),

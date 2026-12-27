@@ -67,6 +67,9 @@ class AppStore extends ChangeNotifier {
   List<KhataEntry> khata = [];
   List<Habit> habits = [];
   List<String> labels = [];
+
+  /// Folder paths ("Work", "Work/Projects"); kept so empty folders persist.
+  List<String> folders = [];
   AppSettings settings = AppSettings();
 
   /// Session unlock flag for the app PIN and locked notes.
@@ -89,6 +92,7 @@ class AppStore extends ChangeNotifier {
     'khata': khata.map((e) => e.toJson()).toList(),
     'habits': habits.map((e) => e.toJson()).toList(),
     'labels': labels,
+    'folders': folders,
     'settings': settings.toJson(),
   };
 
@@ -104,6 +108,7 @@ class AppStore extends ChangeNotifier {
     khata = _list(d['khata'], KhataEntry.fromJson);
     habits = _list(d['habits'], Habit.fromJson);
     labels = List<String>.from(d['labels'] ?? const []);
+    folders = List<String>.from(d['folders'] ?? const []);
     if (d['settings'] != null) {
       settings = AppSettings.fromJson(Map<String, dynamic>.from(d['settings']));
     }
@@ -229,10 +234,49 @@ class AppStore extends ChangeNotifier {
     changed();
   }
 
+  /// Every folder path in use, sorted, including parents of nested ones.
+  List<String> get allFolders {
+    final set = <String>{};
+    for (final f in [...folders, ...notes.where((n) => !n.deleted).map((n) => n.folder)]) {
+      if (f.isEmpty) continue;
+      final parts = f.split('/');
+      for (var i = 1; i <= parts.length; i++) {
+        set.add(parts.take(i).join('/'));
+      }
+    }
+    return set.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  }
+
+  void addFolder(String path) {
+    final p = path.split('/').map((s) => s.trim()).where((s) => s.isNotEmpty).join('/');
+    if (p.isEmpty || folders.contains(p)) return;
+    folders.add(p);
+    changed();
+  }
+
+  /// Deletes a folder (and sub-folders); its notes move to "no folder".
+  void deleteFolder(String path) {
+    folders.removeWhere((f) => f == path || f.startsWith('$path/'));
+    for (final n in notes) {
+      if (n.folder == path || n.folder.startsWith('$path/')) n.folder = '';
+    }
+    changed();
+  }
+
+  int folderCount(String path) => activeNotes.where((n) => n.folder == path || n.folder.startsWith('$path/')).length;
+
   /// Notes filtered, searched and sorted, pinned first.
-  List<Note> queryNotes({String search = '', String? label, NoteType? type, bool favoritesOnly = false, String? sort}) {
+  List<Note> queryNotes({
+    String search = '',
+    String? label,
+    String? folder,
+    NoteType? type,
+    bool favoritesOnly = false,
+    String? sort,
+  }) {
     final q = search.trim().toLowerCase();
     var list = activeNotes.where((n) {
+      if (folder != null && n.folder != folder && !n.folder.startsWith('$folder/')) return false;
       if (label != null && !n.labels.contains(label)) return false;
       if (type != null && n.type != type) return false;
       if (favoritesOnly && !n.favorite) return false;

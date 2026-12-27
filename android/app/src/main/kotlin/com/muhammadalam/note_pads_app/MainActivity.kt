@@ -7,18 +7,31 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private var channel: MethodChannel? = null
-    private var pending: String? = null
+    private var pendingText: String? = null
+    private var pendingAction: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        pending = sharedText(intent)
+        pendingText = sharedText(intent)
+        pendingAction = widgetAction(intent)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "notepads/share").also {
             it.setMethodCallHandler { call, result ->
-                if (call.method == "getSharedText") {
-                    result.success(pending)
-                    pending = null
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "getSharedText" -> {
+                        result.success(pendingText)
+                        pendingText = null
+                    }
+                    "getAction" -> {
+                        result.success(pendingAction)
+                        pendingAction = null
+                    }
+                    "updateWidget" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val data = call.arguments as? Map<String, Any?> ?: emptyMap()
+                        QuickWidget.save(applicationContext, data)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
                 }
             }
         }
@@ -26,8 +39,13 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val text = sharedText(intent) ?: return
-        channel?.invokeMethod("onShared", text)
+        sharedText(intent)?.let { channel?.invokeMethod("onShared", it) }
+        widgetAction(intent)?.let { channel?.invokeMethod("onAction", it) }
+    }
+
+    private fun widgetAction(intent: Intent?): String? {
+        val a = intent?.action ?: return null
+        return if (a.startsWith("notepads.")) a.removePrefix("notepads.") else null
     }
 
     private fun sharedText(intent: Intent?): String? {

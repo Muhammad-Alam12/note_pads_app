@@ -168,3 +168,43 @@ VoiceMoney parseVoiceMoney(String text) {
       .trim();
   return VoiceMoney(amount: parseAmount(t), category: cat, isIncome: income, gave: gave, note: note);
 }
+
+/// Reads a bank / JazzCash / Easypaisa SMS or notification, e.g.
+/// "Rs.1,250.00 debited from A/C **1234 at KFC on 27-Dec" or
+/// "You have received Rs 5000 from Ali via JazzCash".
+class SmsTxn {
+  SmsTxn({required this.amount, required this.isIncome, required this.method, this.merchant = ''});
+  final double amount;
+  final bool isIncome;
+  final String method;
+  final String merchant;
+}
+
+SmsTxn? parseTransactionSms(String text) {
+  final t = text.replaceAll(',', '');
+  final m =
+      RegExp(r'(?:rs\.?|pkr|inr|₹)\s*([0-9]+(?:\.[0-9]{1,2})?)', caseSensitive: false).firstMatch(t) ??
+      RegExp(r'([0-9]+(?:\.[0-9]{1,2})?)\s*(?:rs|pkr|rupees)\b', caseSensitive: false).firstMatch(t);
+  if (m == null) return null;
+  final amount = double.parse(m.group(1)!);
+  if (amount <= 0) return null;
+  final low = t.toLowerCase();
+  final credit = RegExp(r'\b(credited|received|deposited|deposit|refund|cash ?back|incoming|transferred to you|aaye)\b')
+      .hasMatch(low);
+  final debit = RegExp(
+    r'\b(debited|spent|paid|payment|purchase|withdrawn|withdrawal|sent|transferred|deducted|charged|bill)\b',
+  ).hasMatch(low);
+  if (!credit && !debit) return null;
+  final method = low.contains('jazzcash')
+      ? 'JazzCash'
+      : low.contains('easypaisa')
+      ? 'Easypaisa'
+      : RegExp(r'\b(card|visa|mastercard|debit card|credit card)\b').hasMatch(low)
+      ? 'Card'
+      : 'Bank';
+  final who = RegExp(
+    r'\b(?:at|to|from)\s+([A-Za-z][A-Za-z0-9 &.\-]{1,30}?)(?=\s+(?:on|via|ref|for|at|a/c|acc|dated|using)\b|[.,]|$)',
+    caseSensitive: false,
+  ).firstMatch(text.replaceAll(',', ''));
+  return SmsTxn(amount: amount, isIncome: credit && !debit, method: method, merchant: who?.group(1)?.trim() ?? '');
+}

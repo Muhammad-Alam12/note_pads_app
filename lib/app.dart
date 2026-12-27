@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/home_shell.dart';
 import 'screens/lock_screen.dart';
+import 'services/widget_service.dart';
 import 'store.dart';
 import 'widgets/brand.dart';
 
@@ -34,6 +35,7 @@ class _NotePadsAppState extends State<NotePadsApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) {
       _pausedAt = DateTime.now();
       store.flush();
+      WidgetService.push(store);
     } else if (state == AppLifecycleState.resumed) {
       final away = _pausedAt == null ? Duration.zero : DateTime.now().difference(_pausedAt!);
       if (store.settings.pin.isNotEmpty && store.settings.lockOnResume && away.inSeconds >= 30 && store.unlocked) {

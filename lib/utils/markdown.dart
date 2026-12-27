@@ -20,9 +20,13 @@ class MdSpan {
     this.underline = false,
     this.strike = false,
     this.code = false,
+    this.link = false,
   });
   final String text;
   final bool bold, italic, underline, strike, code;
+
+  /// A [[Note title]] link to another note.
+  final bool link;
 }
 
 List<MdBlock> parseMarkdown(String src) {
@@ -76,7 +80,7 @@ List<MdBlock> parseMarkdown(String src) {
 /// Parses **bold**, *italic*, __underline__, ~~strike~~ and `code`.
 List<MdSpan> parseInline(String text) {
   final spans = <MdSpan>[];
-  final re = RegExp(r'(\*\*(.+?)\*\*)|(__(.+?)__)|(~~(.+?)~~)|(`(.+?)`)|(\*(.+?)\*)');
+  final re = RegExp(r'(\*\*(.+?)\*\*)|(__(.+?)__)|(~~(.+?)~~)|(`(.+?)`)|(\*(.+?)\*)|(\[\[(.+?)\]\])');
   var last = 0;
   for (final m in re.allMatches(text)) {
     if (m.start > last) spans.add(MdSpan(text.substring(last, m.start)));
@@ -90,12 +94,17 @@ List<MdSpan> parseInline(String text) {
       spans.add(MdSpan(m.group(8)!, code: true));
     } else if (m.group(10) != null) {
       spans.add(MdSpan(m.group(10)!, italic: true));
+    } else if (m.group(12) != null) {
+      spans.add(MdSpan(m.group(12)!, link: true));
     }
     last = m.end;
   }
   if (last < text.length) spans.add(MdSpan(text.substring(last)));
   return spans;
 }
+
+/// Titles of notes linked with [[Title]] in [src].
+Set<String> noteLinks(String src) => RegExp(r'\[\[(.+?)\]\]').allMatches(src).map((m) => m.group(1)!.trim()).toSet();
 
 /// Markdown stripped to readable plain text (for TXT export and sharing).
 String markdownToPlain(String src) {

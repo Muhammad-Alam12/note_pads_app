@@ -1,5 +1,6 @@
+import 'package:flutter/services.dart';
+
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -26,7 +27,10 @@ class PdfService {
     background: s.code ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
   );
 
+  static final _rtl = RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]');
+
   static pw.Widget _rich(String text, pw.TextStyle base) => pw.RichText(
+    textDirection: _rtl.hasMatch(text) ? pw.TextDirection.rtl : pw.TextDirection.ltr,
     text: pw.TextSpan(
       children: parseInline(text).map((s) => pw.TextSpan(text: s.text, style: _span(s, base))).toList(),
     ),
@@ -143,8 +147,28 @@ class PdfService {
     ),
   );
 
+  static pw.ThemeData? _theme;
+
+  /// Manrope for Latin text with Noto Naskh Arabic as fallback, so Urdu and
+  /// Arabic in notes, khata names and documents print correctly.
+  static Future<pw.ThemeData> _fonts() async {
+    if (_theme != null) return _theme!;
+    try {
+      Future<pw.Font> f(String n) async => pw.Font.ttf(await rootBundle.load('assets/fonts/$n'));
+      final urdu = await f('NotoNaskhArabic.ttf');
+      _theme = pw.ThemeData.withFont(
+        base: await f('Manrope-Regular.ttf'),
+        bold: await f('Manrope-Bold.ttf'),
+        fontFallback: [urdu],
+      );
+    } catch (_) {
+      _theme = pw.ThemeData.base();
+    }
+    return _theme!;
+  }
+
   static Future<Uint8List> _build(String title, String subtitle, List<pw.Widget> body, {PdfPageFormat? format}) async {
-    final doc = pw.Document(title: title, author: 'NotePads Pro');
+    final doc = pw.Document(title: title, author: 'NotePads Pro', theme: await _fonts());
     doc.addPage(
       pw.MultiPage(
         pageFormat: format ?? PdfPageFormat.a4,
