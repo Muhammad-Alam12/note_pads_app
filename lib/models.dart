@@ -529,6 +529,7 @@ class AppSettings {
     this.lastBackup,
     this.lockOnResume = true,
     this.speechLocale = '',
+    this.onboarded = false,
   });
   String themeMode;
   int seedColor;
@@ -547,6 +548,9 @@ class AppSettings {
   /// Voice typing language ('' = phone default, 'ur_PK', 'en_US', …).
   String speechLocale;
 
+  /// Onboarding finished (existing installs count as finished).
+  bool onboarded;
+
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode,
     'seedColor': seedColor,
@@ -562,6 +566,7 @@ class AppSettings {
     'lastBackup': lastBackup?.toIso8601String(),
     'lockOnResume': lockOnResume,
     'speechLocale': speechLocale,
+    'onboarded': onboarded,
   };
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
     themeMode: j['themeMode'] as String? ?? 'system',
@@ -578,6 +583,7 @@ class AppSettings {
     lastBackup: j['lastBackup'] == null ? null : _date(j['lastBackup']),
     lockOnResume: j['lockOnResume'] != false,
     speechLocale: j['speechLocale'] as String? ?? '',
+    onboarded: j['onboarded'] != false,
   );
 }
 

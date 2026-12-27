@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 Future<AppStore> _pump(WidgetTester tester) async {
   final store = AppStore(MemoryStorage());
   await store.load();
+  store.settings.onboarded = true;
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
@@ -40,6 +41,30 @@ void main() {
     expect(store.notes.single.title, 'Meeting');
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('first launch: splash, onboarding with name, then desk', (tester) async {
+    final store = AppStore(MemoryStorage());
+    await store.load();
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider.value(value: store, child: const NotePadsApp()));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.text('NotePads Pro'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('One notebook'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Ayesha');
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(store.settings.onboarded, true);
+    expect(store.settings.userName, 'Ayesha');
+    expect(find.text('Your desk'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 

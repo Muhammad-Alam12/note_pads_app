@@ -26,6 +26,7 @@ Future<void> _font(String family, List<String> files) async {
 AppStore demo() {
   final s = AppStore(MemoryStorage());
   s.settings.userName = 'Muhammad';
+  s.settings.onboarded = true;
   s.settings.monthlyBudget = 60000;
   s.labels.addAll(['Work', 'Study', 'Ideas', 'Personal']);
   final now = DateTime.now();
@@ -265,6 +266,30 @@ void main() {
     await t.tap(find.bySemanticsLabel('Create'));
     await shot(t, '11_dark_create');
   });
+  Future<void> fresh(WidgetTester t) async {
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 2.75;
+    final s = AppStore(MemoryStorage());
+    await t.pumpWidget(ChangeNotifierProvider.value(value: s, child: const NotePadsApp()));
+  }
+
+  testWidgets('12 splash', (t) async {
+    await fresh(t);
+    await t.pump(const Duration(milliseconds: 1700));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/12_splash.png'));
+    await t.pumpAndSettle();
+  });
+  for (var i = 0; i < 3; i++) {
+    testWidgets('13 onboarding ${i + 1}', (t) async {
+      await fresh(t);
+      await t.pumpAndSettle();
+      for (var k = 0; k < i; k++) {
+        await t.tap(find.text('Next'));
+        await t.pumpAndSettle();
+      }
+      await shot(t, '13_onboarding_${i + 1}');
+    });
+  }
   testWidgets('8 habits', (t) async {
     await boot(t);
     await open(t, const HabitsScreen());

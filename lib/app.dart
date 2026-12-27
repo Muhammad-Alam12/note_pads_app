@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_shell.dart';
+import 'screens/start_flow.dart';
 import 'screens/lock_screen.dart';
 import 'services/widget_service.dart';
 import 'store.dart';
@@ -166,14 +167,16 @@ class _NotePadsAppState extends State<NotePadsApp> with WidgetsBindingObserver {
         data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(s.fontScale)),
         child: child!,
       ),
-      home: s.pin.isNotEmpty && !store.unlocked
-          ? LockScreen(
-              onUnlocked: () {
-                store.unlocked = true;
-                store.changed();
-              },
-            )
-          : const HomeShell(),
+      home: StartGate(
+        home: (_) => s.pin.isNotEmpty && !store.unlocked
+            ? LockScreen(
+                onUnlocked: () {
+                  store.unlocked = true;
+                  store.changed();
+                },
+              )
+            : const HomeShell(),
+      ),
     );
   }
 }
