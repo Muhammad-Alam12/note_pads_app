@@ -48,6 +48,7 @@ class Note {
     this.favorite = false,
     this.hidden = false,
     this.checkedToBottom = false,
+    List<NoteVersion>? versions,
     List<String>? labels,
     List<String>? images,
     this.audioPath,
@@ -56,7 +57,8 @@ class Note {
     this.reminder,
     DateTime? created,
     DateTime? updated,
-  }) : items = items ?? [],
+  }) : versions = versions ?? [],
+       items = items ?? [],
        labels = labels ?? [],
        images = images ?? [],
        strokes = strokes ?? [],
@@ -82,6 +84,9 @@ class Note {
 
   /// Checklist: move ticked items to the bottom automatically.
   bool checkedToBottom;
+
+  /// Earlier versions (newest first), kept so edits can be undone later.
+  List<NoteVersion> versions;
   List<String> labels;
   List<String> images;
   String? audioPath;
@@ -120,6 +125,7 @@ class Note {
     'favorite': favorite,
     'hidden': hidden,
     'checkedToBottom': checkedToBottom,
+    'versions': versions.map((v) => v.toJson()).toList(),
     'labels': labels,
     'images': images,
     'audioPath': audioPath,
@@ -144,6 +150,7 @@ class Note {
     favorite: j['favorite'] == true,
     hidden: j['hidden'] == true,
     checkedToBottom: j['checkedToBottom'] == true,
+    versions: ((j['versions'] as List?) ?? []).map((e) => NoteVersion.fromJson(Map<String, dynamic>.from(e))).toList(),
     labels: List<String>.from(j['labels'] ?? const []),
     images: List<String>.from(j['images'] ?? const []),
     audioPath: j['audioPath'] as String?,
@@ -153,6 +160,18 @@ class Note {
     created: _date(j['created']),
     updated: _date(j['updated']),
   );
+}
+
+/// A saved snapshot of a note's title and text.
+class NoteVersion {
+  NoteVersion({required this.title, required this.body, required this.at});
+  final String title;
+  final String body;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {'title': title, 'body': body, 'at': at.toIso8601String()};
+  factory NoteVersion.fromJson(Map<String, dynamic> j) =>
+      NoteVersion(title: j['title'] as String? ?? '', body: j['body'] as String? ?? '', at: _date(j['at']));
 }
 
 /// A long-form "Word" style document written in light markdown.
@@ -236,6 +255,9 @@ class Expense {
     this.category = 'Other',
     this.note = '',
     this.method = 'Cash',
+    this.repeat = 'none',
+    this.nextDue,
+    this.photo,
     DateTime? date,
   }) : date = date ?? DateTime.now();
   final String id;
@@ -245,6 +267,23 @@ class Expense {
   String note;
   String method;
   DateTime date;
+
+  /// none | daily | weekly | monthly | yearly. A repeating entry posts a copy
+  /// of itself on [nextDue] (rent, salary, bills).
+  String repeat;
+  DateTime? nextDue;
+
+  /// Receipt / bill photo path.
+  String? photo;
+
+  bool get repeats => repeat != 'none';
+
+  DateTime advance(DateTime d) => switch (repeat) {
+    'daily' => DateTime(d.year, d.month, d.day + 1, d.hour, d.minute),
+    'weekly' => DateTime(d.year, d.month, d.day + 7, d.hour, d.minute),
+    'yearly' => DateTime(d.year + 1, d.month, d.day, d.hour, d.minute),
+    _ => DateTime(d.year, d.month + 1, d.day.clamp(1, DateTime(d.year, d.month + 2, 0).day), d.hour, d.minute),
+  };
 
   double get signed => isIncome ? amount : -amount;
 
@@ -256,6 +295,9 @@ class Expense {
     'note': note,
     'method': method,
     'date': date.toIso8601String(),
+    'repeat': repeat,
+    'nextDue': nextDue?.toIso8601String(),
+    'photo': photo,
   };
   factory Expense.fromJson(Map<String, dynamic> j) => Expense(
     id: j['id'] as String,
@@ -265,6 +307,9 @@ class Expense {
     note: j['note'] as String? ?? '',
     method: j['method'] as String? ?? 'Cash',
     date: _date(j['date']),
+    repeat: j['repeat'] as String? ?? 'none',
+    nextDue: j['nextDue'] == null ? null : _date(j['nextDue']),
+    photo: j['photo'] as String?,
   );
 }
 
@@ -314,10 +359,12 @@ class KhataEntry {
     required this.amount,
     required this.gave,
     this.note = '',
+    this.photo,
     DateTime? date,
   }) : date = date ?? DateTime.now();
   final String id;
   final String partyId;
+  String? photo;
   double amount;
   bool gave;
   String note;
@@ -331,6 +378,7 @@ class KhataEntry {
     'amount': amount,
     'gave': gave,
     'note': note,
+    'photo': photo,
     'date': date.toIso8601String(),
   };
   factory KhataEntry.fromJson(Map<String, dynamic> j) => KhataEntry(
@@ -339,6 +387,7 @@ class KhataEntry {
     amount: _num(j['amount']),
     gave: j['gave'] == true,
     note: j['note'] as String? ?? '',
+    photo: j['photo'] as String?,
     date: _date(j['date']),
   );
 }
@@ -350,9 +399,15 @@ class Habit {
     required this.name,
     this.color = 0xFF1F2B4D,
     this.icon = 0,
+    this.perWeek = 0,
+    this.group = '',
     Set<String>? done,
+    Set<String>? partial,
+    Map<String, String>? skipped,
     DateTime? created,
   }) : done = done ?? {},
+       partial = partial ?? {},
+       skipped = skipped ?? {},
        created = created ?? DateTime.now();
   final String id;
   String name;
@@ -361,7 +416,51 @@ class Habit {
 
   /// Dates checked off, as yyyy-MM-dd.
   Set<String> done;
+
+  /// Days partly done (counts half, keeps the streak).
+  Set<String> partial;
+
+  /// Days skipped on purpose, with the reason (don't break the streak).
+  Map<String, String> skipped;
+
+  /// 0 = every day, otherwise a target of N times per week.
+  int perWeek;
+
+  /// Optional group, e.g. "Health", "Deen", "Study".
+  String group;
   DateTime created;
+
+  bool isPartial(DateTime d) => partial.contains(key(d));
+  bool isSkipped(DateTime d) => skipped.containsKey(key(d));
+
+  /// Completions this week (Mon–Sun), partial days count as half.
+  double weekCount([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final monday = DateTime(t.year, t.month, t.day - (t.weekday - 1));
+    var c = 0.0;
+    for (var i = 0; i < 7; i++) {
+      final d = monday.add(Duration(days: i));
+      if (isDone(d)) {
+        c += 1;
+      } else if (isPartial(d)) {
+        c += 0.5;
+      }
+    }
+    return c;
+  }
+
+  /// Weeks in a row the weekly target was met (for [perWeek] habits).
+  int weekStreak([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    var monday = DateTime(t.year, t.month, t.day - (t.weekday - 1));
+    if (weekCount(monday) < perWeek) monday = monday.subtract(const Duration(days: 7));
+    var n = 0;
+    while (n < 520 && weekCount(monday) >= perWeek) {
+      n++;
+      monday = monday.subtract(const Duration(days: 7));
+    }
+    return n;
+  }
 
   static String key(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -372,10 +471,11 @@ class Habit {
   /// is not done yet).
   int streak([DateTime? now]) {
     var day = DateTime((now ?? DateTime.now()).year, (now ?? DateTime.now()).month, (now ?? DateTime.now()).day);
-    if (!isDone(day)) day = day.subtract(const Duration(days: 1));
+    bool kept(DateTime d) => isDone(d) || isPartial(d) || isSkipped(d);
+    if (!kept(day)) day = day.subtract(const Duration(days: 1));
     var count = 0;
-    while (isDone(day)) {
-      count++;
+    while (kept(day) && count < 5000) {
+      if (!isSkipped(day)) count++;
       day = day.subtract(const Duration(days: 1));
     }
     return count;
@@ -387,6 +487,10 @@ class Habit {
     'color': color,
     'icon': icon,
     'done': done.toList(),
+    'partial': partial.toList(),
+    'skipped': skipped,
+    'perWeek': perWeek,
+    'group': group,
     'created': created.toIso8601String(),
   };
   factory Habit.fromJson(Map<String, dynamic> j) => Habit(
@@ -395,6 +499,10 @@ class Habit {
     color: j['color'] as int? ?? 0xFF1F2B4D,
     icon: j['icon'] as int? ?? 0,
     done: Set<String>.from(j['done'] ?? const []),
+    partial: Set<String>.from(j['partial'] ?? const []),
+    skipped: Map<String, String>.from(j['skipped'] ?? const {}),
+    perWeek: j['perWeek'] as int? ?? 0,
+    group: j['group'] as String? ?? '',
     created: _date(j['created']),
   );
 }
@@ -469,6 +577,7 @@ int countWords(String text) {
 
 const expenseCategories = [
   'Food',
+  'Groceries',
   'Transport',
   'Shopping',
   'Bills',

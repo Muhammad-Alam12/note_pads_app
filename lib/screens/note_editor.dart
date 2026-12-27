@@ -35,6 +35,73 @@ class _NoteEditorState extends State<NoteEditor> {
   bool _listening = false;
   String _dictBase = '';
   String _lastBody = '';
+  late String _openedTitle, _openedBody;
+  late final AppStore _st = context.read<AppStore>();
+
+  /// Keeps the text as it was when the note was opened, if it changed.
+  void _snapshot() {
+    if (n.type != NoteType.text) return;
+    if (_openedBody == n.body && _openedTitle == n.title) return;
+    if (_openedBody.trim().isEmpty && _openedTitle.trim().isEmpty) return;
+    n.versions.insert(0, NoteVersion(title: _openedTitle, body: _openedBody, at: DateTime.now()));
+    if (n.versions.length > 20) n.versions.removeRange(20, n.versions.length);
+    _openedTitle = n.title;
+    _openedBody = n.body;
+    _st.changed();
+  }
+
+  Future<void> _showVersions() async {
+    _save();
+    if (n.versions.isEmpty) {
+      toast(context, 'No earlier versions yet. They are saved each time you edit and close a note.');
+      return;
+    }
+    final v = await showModalBottomSheet<NoteVersion>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text('Version history')),
+              for (final v in n.versions)
+                ListTile(
+                  leading: const Icon(Icons.history_rounded),
+                  title: Text(dateTime(v.at)),
+                  subtitle: Text(v.body.replaceAll('\n', ' '), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  onTap: () => Navigator.pop(ctx, v),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (v == null || !mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(dateTime(v.at)),
+        content: SingleChildScrollView(child: MarkdownView(v.body)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Close')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Restore this')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    n.versions.insert(0, NoteVersion(title: n.title, body: n.body, at: DateTime.now()));
+    setState(() {
+      _title.text = v.title;
+      _body.text = v.body;
+    });
+    _save();
+    _openedTitle = n.title;
+    _openedBody = n.body;
+    toast(context, 'Version restored');
+  }
 
   Note get n => widget.note;
   AppStore get store => context.read<AppStore>();
@@ -45,6 +112,9 @@ class _NoteEditorState extends State<NoteEditor> {
     _title = TextEditingController(text: n.title);
     _body = RichMarkdownController(text: n.body);
     _lastBody = n.body;
+    _openedTitle = n.title;
+    _openedBody = n.body;
+    _st.loaded;
     _history = TextHistory(_body);
     _preview = n.type == NoteType.text && n.body.isNotEmpty;
     for (final it in n.items) {
@@ -62,6 +132,12 @@ class _NoteEditorState extends State<NoteEditor> {
       _items.insert(at, c);
       _itemFocus.insert(at, f);
     }
+  }
+
+  @override
+  void deactivate() {
+    _snapshot();
+    super.deactivate();
   }
 
   @override
@@ -572,6 +648,8 @@ class _NoteEditorState extends State<NoteEditor> {
                     _findReplace();
                   case 'info':
                     _info();
+                  case 'versions':
+                    _showVersions();
                   case 'lock':
                     _toggleLock();
                   case 'archive':
@@ -635,6 +713,7 @@ class _NoteEditorState extends State<NoteEditor> {
                 PopupMenuItem(value: 'archive', child: Text(n.archived ? 'Unarchive' : 'Archive')),
                 const PopupMenuItem(value: 'copy', child: Text('Duplicate')),
                 const PopupMenuItem(value: 'info', child: Text('Word count & info')),
+                if (isText) const PopupMenuItem(value: 'versions', child: Text('Version history')),
                 const PopupMenuItem(value: 'delete', child: Text('Move to trash')),
               ],
             ),

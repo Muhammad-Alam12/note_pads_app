@@ -5,6 +5,7 @@ import 'package:note_pads_app/services/export_service.dart';
 import 'package:note_pads_app/store.dart';
 import 'package:note_pads_app/utils/formula.dart';
 import 'package:note_pads_app/utils/markdown.dart';
+import 'package:note_pads_app/utils/voice_parse.dart';
 
 void main() {
   group('FormulaEngine', () {
@@ -158,5 +159,41 @@ void main() {
     expect(s2.biometric, true);
     expect(s2.autoBackup, true);
     expect(s2.lastBackup, DateTime(2026, 12, 27));
+  });
+
+  test('voice money parser understands English and Roman Urdu', () {
+    expect(parseAmount('petrol 2000'), 2000);
+    expect(parseAmount('salary 85 hazar mili'), 85000);
+    expect(parseAmount('lunch five hundred'), 500);
+    expect(parseAmount('2.5k shopping'), 2500);
+    final a = parseVoiceMoney('petrol 2000');
+    expect(a.category, 'Fuel');
+    expect(a.isIncome, false);
+    final b = parseVoiceMoney('salary 85 hazar mili');
+    expect(b.isIncome, true);
+    expect(b.category, 'Salary');
+    expect(parseVoiceMoney('Ali ko 500 udhaar diye').gave, true);
+  });
+
+  test('repeating expenses post on their due dates', () {
+    final store = AppStore(MemoryStorage());
+    store.addExpense(Expense(id: 'r', amount: 30000, category: 'Rent', repeat: 'monthly', date: DateTime(2026, 10, 1)));
+    final added = store.postRecurring(DateTime(2026, 12, 27));
+    expect(added, 2); // Nov 1 and Dec 1
+    expect(store.expenses.where((e) => e.category == 'Rent').length, 3);
+    expect(store.expenses.firstWhere((e) => e.id == 'r').nextDue, DateTime(2027, 1, 1));
+    expect(store.postRecurring(DateTime(2026, 12, 28)), 0);
+  });
+
+  test('habit skips keep the streak and weekly goals count', () {
+    final h = Habit(id: 'h', name: 'Gym', perWeek: 3);
+    final now = DateTime(2026, 12, 27); // Sunday
+    h.done.addAll([Habit.key(DateTime(2026, 12, 22)), Habit.key(DateTime(2026, 12, 24))]);
+    h.partial.add(Habit.key(DateTime(2026, 12, 26)));
+    expect(h.weekCount(now), 2.5);
+    final d = Habit(id: 'd', name: 'Read');
+    d.done.addAll([Habit.key(DateTime(2026, 12, 25)), Habit.key(DateTime(2026, 12, 27))]);
+    d.skipped[Habit.key(DateTime(2026, 12, 26))] = 'sick';
+    expect(d.streak(now), 2);
   });
 }

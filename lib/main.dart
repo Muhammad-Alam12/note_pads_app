@@ -10,7 +10,21 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = AppStore(FileStorage());
   await store.load();
+  store.postRecurring();
   ReminderService.init();
   BackupService.run(store);
+  // Bill reminders for repeating expenses (9 AM on the next due day).
+  for (final e in store.expenses.where((e) => e.repeats && !e.isIncome && e.nextDue != null)) {
+    final d = e.nextDue!;
+    final at = DateTime(d.year, d.month, d.day, 9);
+    if (at.isAfter(DateTime.now())) {
+      ReminderService.schedule(
+        'rec_${e.id}',
+        'Bill due: ${e.category}',
+        '${e.note.isEmpty ? e.category : e.note} today',
+        at,
+      );
+    }
+  }
   runApp(ChangeNotifierProvider.value(value: store, child: const NotePadsApp()));
 }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -5,9 +7,12 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../services/export_service.dart';
 import '../services/pdf_service.dart';
+import '../services/media_service.dart';
 import '../services/reminder_service.dart';
+import '../services/speech_service.dart';
 import '../store.dart';
 import '../utils/format.dart';
+import '../utils/voice_parse.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'nav.dart';
@@ -239,6 +244,8 @@ class PartyScreen extends StatelessWidget {
     final amount = TextEditingController(text: existing?.amount.toString() ?? '');
     final note = TextEditingController(text: existing?.note ?? '');
     var date = existing?.date ?? DateTime.now();
+    String? photo = existing?.photo;
+    var listening = false;
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -255,10 +262,32 @@ class PartyScreen extends StatelessWidget {
                 style: Theme.of(ctx).textTheme.titleMedium
                     ?.copyWith(color: gave ? Theme.of(ctx).colorScheme.error : Qalam.leaf),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: Icon(listening ? Icons.graphic_eq : Icons.mic_none_rounded),
+                label: Text(listening ? 'Listening…' : 'Speak: "500 chini aur atta"'),
+                onPressed: () async {
+                  if (listening) {
+                    await SpeechService.stop();
+                    set(() => listening = false);
+                    return;
+                  }
+                  final ok = await SpeechService.listen((text, isFinal) {
+                    final r = parseVoiceMoney(text);
+                    set(() {
+                      if (r.amount != null) amount.text = r.amount!.toStringAsFixed(r.amount! % 1 == 0 ? 0 : 2);
+                      if (r.note.isNotEmpty) note.text = r.note;
+                      if (isFinal) listening = false;
+                    });
+                  });
+                  if (!ok && ctx.mounted) toast(ctx, 'Speech recognition is not available');
+                  set(() => listening = ok);
+                },
+              ),
+              const SizedBox(height: 8),
               TextField(
                 controller: amount,
-                autofocus: true,
+                autofocus: existing == null,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
@@ -268,6 +297,31 @@ class PartyScreen extends StatelessWidget {
               TextField(
                 controller: note,
                 decoration: const InputDecoration(labelText: 'Details (items, bill no.)'),
+              ),
+              Row(
+                children: [
+                  if (photo != null && File(photo!).existsSync())
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.file(File(photo!), width: 48, height: 48, fit: BoxFit.cover),
+                    ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final p = await MediaService.pickImage(camera: true);
+                      if (p != null) set(() => photo = p);
+                    },
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(photo == null ? 'Bill photo' : 'Retake'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final p = await MediaService.pickImage(camera: false);
+                      if (p != null) set(() => photo = p);
+                    },
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: const Text('Gallery'),
+                  ),
+                ],
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -304,7 +358,8 @@ class PartyScreen extends StatelessWidget {
                         existing
                           ..amount = v
                           ..note = note.text.trim()
-                          ..date = date;
+                          ..date = date
+                          ..photo = photo;
                         store.changed();
                       } else {
                         store.addKhataEntry(
@@ -315,9 +370,11 @@ class PartyScreen extends StatelessWidget {
                             gave: gave,
                             note: note.text.trim(),
                             date: date,
+                            photo: photo,
                           ),
                         );
                       }
+                      SpeechService.stop();
                       Navigator.pop(ctx);
                     },
                     child: const Text('Save'),
@@ -561,6 +618,21 @@ class PartyScreen extends StatelessWidget {
                                     Text(shortDate(e.date), style: const TextStyle(fontWeight: FontWeight.w600)),
                                     if (e.note.isNotEmpty)
                                       Text(e.note, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                                    if (e.photo != null && File(e.photo!).existsSync())
+                                      GestureDetector(
+                                        onTap: () => showDialog(
+                                          context: context,
+                                          builder: (_) =>
+                                              Dialog(child: InteractiveViewer(child: Image.file(File(e.photo!)))),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 4),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(6),
+                                            child: Image.file(File(e.photo!), height: 44, width: 64, fit: BoxFit.cover),
+                                          ),
+                                        ),
+                                      ),
                                     Text(
                                       'Bal. ${money(r, cur)}',
                                       style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),

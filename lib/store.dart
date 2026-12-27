@@ -311,6 +311,47 @@ class AppStore extends ChangeNotifier {
     changed();
   }
 
+  /// Posts copies of repeating expenses / income that have come due.
+  /// Returns how many were added.
+  int postRecurring([DateTime? now]) {
+    final today = now ?? DateTime.now();
+    var added = 0;
+    for (final t in List.of(expenses.where((e) => e.repeats))) {
+      var due = t.nextDue ?? t.advance(t.date);
+      var guard = 0;
+      while (!due.isAfter(today) && guard++ < 400) {
+        expenses.add(
+          Expense(
+            id: newId(),
+            amount: t.amount,
+            isIncome: t.isIncome,
+            category: t.category,
+            note: t.note,
+            method: t.method,
+            date: due,
+          ),
+        );
+        added++;
+        due = t.advance(due);
+      }
+      t.nextDue = due;
+    }
+    if (added > 0) {
+      expenses.sort((a, b) => b.date.compareTo(a.date));
+      changed();
+    }
+    return added;
+  }
+
+  /// All-time balance per payment method / wallet (Cash, Bank, JazzCash…).
+  Map<String, double> balanceByMethod() {
+    final m = <String, double>{};
+    for (final e in expenses) {
+      m[e.method] = (m[e.method] ?? 0) + e.signed;
+    }
+    return m;
+  }
+
   void deleteExpense(Expense e) {
     expenses.remove(e);
     changed();

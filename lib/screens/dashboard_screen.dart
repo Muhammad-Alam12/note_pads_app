@@ -17,6 +17,7 @@ import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'sheet_editor.dart';
 import 'sheets_screen.dart';
+import 'today_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
@@ -145,6 +146,11 @@ class DashboardScreen extends StatelessWidget {
                           InkTitle('${_greeting()}${s.userName.isEmpty ? '' : ',\n${s.userName}'}', size: 32),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Today & calendar',
+                      onPressed: () => push(context, const TodayScreen()),
+                      icon: const Icon(Icons.calendar_month_rounded),
                     ),
                     IconButton(
                       tooltip: 'Settings',

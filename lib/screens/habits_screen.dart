@@ -107,7 +107,20 @@ class HabitsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                for (final h in store.habits)
+                for (final (i, h) in _sorted(store.habits).indexed) ...[
+                  if (h.group.isNotEmpty && (i == 0 || _sorted(store.habits)[i - 1].group != h.group))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 14, 6, 4),
+                      child: Text(
+                        h.group.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          letterSpacing: 1.4,
+                          fontWeight: FontWeight.w800,
+                          color: cs.primary,
+                        ),
+                      ),
+                    ),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
@@ -125,9 +138,51 @@ class HabitsScreen extends StatelessWidget {
                               Expanded(
                                 child: Text(h.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                               ),
-                              Text('🔥 ${h.streak()}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text(
+                                h.perWeek > 0
+                                    ? '${_fmt(h.weekCount())}/${h.perWeek} this week · 🔥 ${h.weekStreak()}w'
+                                    : '🔥 ${h.streak()}',
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
                               PopupMenuButton<String>(
                                 onSelected: (v) async {
+                                  if (v == 'target') {
+                                    final t = await showModalBottomSheet<int>(
+                                      context: context,
+                                      showDragHandle: true,
+                                      builder: (ctx) => SafeArea(
+                                        child: Wrap(
+                                          children: [
+                                            for (final n in [0, 1, 2, 3, 4, 5, 6])
+                                              ListTile(
+                                                title: Text(n == 0 ? 'Every day' : '$n times a week'),
+                                                trailing: h.perWeek == n ? const Icon(Icons.check) : null,
+                                                onTap: () => Navigator.pop(ctx, n),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                    if (t != null) {
+                                      h.perWeek = t;
+                                      store.changed();
+                                    }
+                                    return;
+                                  }
+                                  if (v == 'group') {
+                                    if (!context.mounted) return;
+                                    final g = await promptText(
+                                      context,
+                                      'Group',
+                                      initial: h.group,
+                                      hint: 'e.g. Health, Deen, Study (blank = none)',
+                                    );
+                                    if (g != null) {
+                                      h.group = g.trim();
+                                      store.changed();
+                                    }
+                                    return;
+                                  }
                                   if (v == 'rename') {
                                     final n = await promptText(context, 'Rename habit', initial: h.name);
                                     if (n != null && n.trim().isNotEmpty) {
@@ -143,6 +198,8 @@ class HabitsScreen extends StatelessWidget {
                                   }
                                 },
                                 itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'target', child: Text('Goal: daily or N per week')),
+                                  PopupMenuItem(value: 'group', child: Text('Group')),
                                   PopupMenuItem(value: 'rename', child: Text('Rename')),
                                   PopupMenuItem(value: 'delete', child: Text('Delete')),
                                 ],
@@ -156,6 +213,7 @@ class HabitsScreen extends StatelessWidget {
                                 Expanded(
                                   child: GestureDetector(
                                     onTap: () => store.toggleHabit(h, d),
+                                    onLongPress: () => _dayMenu(context, store, h, d),
                                     child: Column(
                                       children: [
                                         Text(
@@ -168,12 +226,20 @@ class HabitsScreen extends StatelessWidget {
                                           width: 34,
                                           height: 34,
                                           decoration: BoxDecoration(
-                                            color: h.isDone(d) ? Color(h.color) : Colors.transparent,
+                                            color: h.isDone(d)
+                                                ? Color(h.color)
+                                                : h.isPartial(d)
+                                                ? Color(h.color).withValues(alpha: 0.4)
+                                                : Colors.transparent,
                                             shape: BoxShape.circle,
                                             border: Border.all(color: Color(h.color), width: 2),
                                           ),
                                           child: h.isDone(d)
                                               ? const Icon(Icons.check, size: 18, color: Colors.white)
+                                              : h.isPartial(d)
+                                              ? const Icon(Icons.contrast, size: 16, color: Colors.white)
+                                              : h.isSkipped(d)
+                                              ? Icon(Icons.remove, size: 16, color: Color(h.color))
                                               : Center(child: Text('${d.day}', style: const TextStyle(fontSize: 12))),
                                         ),
                                       ],
@@ -188,6 +254,7 @@ class HabitsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                ],
               ],
             ),
       floatingActionButton: FloatingActionButton.extended(
@@ -198,6 +265,79 @@ class HabitsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+List<Habit> _sorted(List<Habit> list) {
+  final out = List.of(list);
+  // Ungrouped first, then groups alphabetically; stable within a group.
+  final idx = {for (var i = 0; i < list.length; i++) list[i]: i};
+  out.sort((a, b) {
+    final c = (a.group.isEmpty ? '' : 'z${a.group.toLowerCase()}').compareTo(
+      b.group.isEmpty ? '' : 'z${b.group.toLowerCase()}',
+    );
+    return c != 0 ? c : idx[a]!.compareTo(idx[b]!);
+  });
+  return out;
+}
+
+String _fmt(double v) => v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+/// Long-press on a day: done / partly / skipped with reason / clear.
+Future<void> _dayMenu(BuildContext context, AppStore store, Habit h, DateTime d) async {
+  final k = Habit.key(d);
+  final v = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${h.name} · ${DateFormat('EEE d MMM').format(d)}'),
+          if (h.skipped[k] != null && h.skipped[k]!.isNotEmpty)
+            Padding(padding: const EdgeInsets.all(8), child: Text('Reason: ${h.skipped[k]}')),
+          ListTile(
+            leading: const Icon(Icons.check_circle),
+            title: const Text('Done'),
+            onTap: () => Navigator.pop(ctx, 'done'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.contrast),
+            title: const Text('Partly done'),
+            onTap: () => Navigator.pop(ctx, 'partial'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.do_not_disturb_on_outlined),
+            title: const Text('Skip (keeps streak) with reason'),
+            onTap: () => Navigator.pop(ctx, 'skip'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.clear),
+            title: const Text('Clear'),
+            onTap: () => Navigator.pop(ctx, 'clear'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (v == null) return;
+  String? reason;
+  if (v == 'skip') {
+    if (!context.mounted) return;
+    reason = await promptText(context, 'Why skip?', hint: 'e.g. sick, travelling, rest day');
+    if (reason == null) return;
+  }
+  h.done.remove(k);
+  h.partial.remove(k);
+  h.skipped.remove(k);
+  switch (v) {
+    case 'done':
+      h.done.add(k);
+    case 'partial':
+      h.partial.add(k);
+    case 'skip':
+      h.skipped[k] = reason!.trim();
+  }
+  store.changed();
 }
 
 class _Heatmap extends StatelessWidget {
