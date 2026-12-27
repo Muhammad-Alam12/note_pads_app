@@ -257,6 +257,14 @@ void main() {
     await shot(t, '10_dark');
     await t.pump(const Duration(seconds: 1));
   });
+  testWidgets('11 dark create', (t) async {
+    final s = await boot(t);
+    s.settings.themeMode = 'dark';
+    s.changed();
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.bySemanticsLabel('Create'));
+    await shot(t, '11_dark_create');
+  });
   testWidgets('8 habits', (t) async {
     await boot(t);
     await open(t, const HabitsScreen());

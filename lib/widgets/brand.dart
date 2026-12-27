@@ -24,6 +24,15 @@ class Qalam {
   static bool dark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
   static Color card(BuildContext c) => dark(c) ? nightCard : paperCard;
   static Color ruleOf(BuildContext c) => dark(c) ? nightRule : rule;
+
+  /// An accent colour made readable on the current card: in dark mode,
+  /// deep colours (like ink navy) are lifted so they never vanish.
+  static Color readable(BuildContext c, Color col) {
+    if (!dark(c)) return col;
+    final l = col.computeLuminance();
+    return l < 0.3 ? Color.lerp(col, Colors.white, l < 0.05 ? 0.7 : 0.45)! : col;
+  }
+
   static Color income(BuildContext c) => dark(c) ? const Color(0xFF6CC48D) : leaf;
   static Color expense(BuildContext c) => dark(c) ? const Color(0xFFF08A70) : clay;
 }

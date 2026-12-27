@@ -138,10 +138,13 @@ class HomeShellState extends State<HomeShell> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: it.$3.withValues(alpha: 0.14),
+                              color: Qalam.readable(
+                                context,
+                                it.$3,
+                              ).withValues(alpha: Qalam.dark(context) ? 0.22 : 0.14),
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: Icon(it.$1, color: it.$3, size: 26),
+                            child: Icon(it.$1, color: Qalam.readable(context, it.$3), size: 26),
                           ),
                           const SizedBox(height: 8),
                           Text(
