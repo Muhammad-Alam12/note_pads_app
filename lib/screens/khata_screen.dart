@@ -341,7 +341,11 @@ class PartyScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(party.name),
-            if (party.phone.isNotEmpty) Text(party.phone, style: TextStyle(fontFamily: Qalam.sans, fontSize: 12, color: cs.onSurfaceVariant)),
+            if (party.phone.isNotEmpty)
+              Text(
+                party.phone,
+                style: TextStyle(fontFamily: Qalam.sans, fontSize: 12, color: cs.onSurfaceVariant),
+              ),
           ],
         ),
         actions: [

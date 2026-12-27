@@ -13,6 +13,7 @@ import '../store.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import '../widgets/format_toolbar.dart';
+import '../widgets/rich_controller.dart';
 import '../widgets/markdown_view.dart';
 
 /// Editor for text notes and checklists.
@@ -26,7 +27,7 @@ class NoteEditor extends StatefulWidget {
 
 class _NoteEditorState extends State<NoteEditor> {
   late final TextEditingController _title;
-  late final TextEditingController _body;
+  late final RichMarkdownController _body;
   late final TextHistory _history;
   final List<TextEditingController> _items = [];
   final List<FocusNode> _itemFocus = [];
@@ -42,7 +43,7 @@ class _NoteEditorState extends State<NoteEditor> {
   void initState() {
     super.initState();
     _title = TextEditingController(text: n.title);
-    _body = TextEditingController(text: n.body);
+    _body = RichMarkdownController(text: n.body);
     _lastBody = n.body;
     _history = TextHistory(_body);
     _preview = n.type == NoteType.text && n.body.isNotEmpty;

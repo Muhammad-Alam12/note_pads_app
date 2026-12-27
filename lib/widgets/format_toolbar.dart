@@ -55,6 +55,27 @@ class TextOps {
     final s = _sel;
     final text = c.text;
     final selected = s.textInside(text);
+    // Toggle off when the selection is already wrapped.
+    if (selected.isNotEmpty &&
+        s.start >= left.length &&
+        s.end + r.length <= text.length &&
+        text.substring(s.start - left.length, s.start) == left &&
+        text.substring(s.end, s.end + r.length) == r) {
+      final newText = text.replaceRange(s.end, s.end + r.length, '').replaceRange(s.start - left.length, s.start, '');
+      c.value = TextEditingValue(
+        text: newText,
+        selection: TextSelection(baseOffset: s.start - left.length, extentOffset: s.end - left.length),
+      );
+      return;
+    }
+    if (selected.length > left.length + r.length && selected.startsWith(left) && selected.endsWith(r)) {
+      final un = selected.substring(left.length, selected.length - r.length);
+      c.value = TextEditingValue(
+        text: text.replaceRange(s.start, s.end, un),
+        selection: TextSelection(baseOffset: s.start, extentOffset: s.start + un.length),
+      );
+      return;
+    }
     final inner = selected.isEmpty ? placeholder : selected;
     final newText = text.replaceRange(s.start, s.end, '$left$inner$r');
     c.value = TextEditingValue(

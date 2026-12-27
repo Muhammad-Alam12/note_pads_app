@@ -10,6 +10,7 @@ import '../store.dart';
 import '../utils/markdown.dart';
 import '../widgets/common.dart';
 import '../widgets/format_toolbar.dart';
+import '../widgets/rich_controller.dart';
 import '../widgets/markdown_view.dart';
 
 /// Word-processor style editor with page preview, print and export.
@@ -23,7 +24,7 @@ class DocEditor extends StatefulWidget {
 
 class _DocEditorState extends State<DocEditor> {
   late final TextEditingController _title;
-  late final TextEditingController _body;
+  late final RichMarkdownController _body;
   late final TextHistory _history;
   bool _page = false;
   bool _listening = false;
@@ -36,7 +37,7 @@ class _DocEditorState extends State<DocEditor> {
   void initState() {
     super.initState();
     _title = TextEditingController(text: d.title);
-    _body = TextEditingController(text: d.content);
+    _body = RichMarkdownController(text: d.content);
     _last = d.content;
     _history = TextHistory(_body);
     _page = d.content.trim().isNotEmpty;
