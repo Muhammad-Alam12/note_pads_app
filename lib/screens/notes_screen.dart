@@ -1,0 +1,595 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../models.dart';
+import '../store.dart';
+import '../utils/format.dart';
+import '../widgets/common.dart';
+import '../widgets/markdown_view.dart';
+import 'dashboard_screen.dart' show noteTypeIcon;
+import 'nav.dart';
+
+enum NotesView { all, favorites, reminders, archive, trash }
+
+class NotesScreen extends StatefulWidget {
+  const NotesScreen({super.key, this.fixedType, this.initialView = NotesView.all});
+  final NoteType? fixedType;
+  final NotesView initialView;
+
+  @override
+  State<NotesScreen> createState() => _NotesScreenState();
+}
+
+class _NotesScreenState extends State<NotesScreen> {
+  String _search = '';
+  String? _label;
+  late NotesView _view = widget.initialView;
+  bool _searching = false;
+
+  String get _title {
+    if (widget.fixedType != null) {
+      return switch (widget.fixedType!) {
+        NoteType.checklist => 'Checklists',
+        NoteType.voice => 'Voice notes',
+        NoteType.sketch => 'Sketches',
+        _ => 'Notes',
+      };
+    }
+    return switch (_view) {
+      NotesView.favorites => 'Favourites',
+      NotesView.reminders => 'Reminders',
+      NotesView.archive => 'Archive',
+      NotesView.trash => 'Trash',
+      _ => 'Notes',
+    };
+  }
+
+  List<Note> _notes(AppStore store) {
+    switch (_view) {
+      case NotesView.archive:
+        return store.archivedNotes..sort((a, b) => b.updated.compareTo(a.updated));
+      case NotesView.trash:
+        return store.trashedNotes..sort((a, b) => b.updated.compareTo(a.updated));
+      case NotesView.reminders:
+        return store.activeNotes.where((n) => n.reminder != null).toList()
+          ..sort((a, b) => a.reminder!.compareTo(b.reminder!));
+      default:
+        return store.queryNotes(
+          search: _search,
+          label: _label,
+          type: widget.fixedType,
+          favoritesOnly: _view == NotesView.favorites,
+        );
+    }
+  }
+
+  void _create(BuildContext context) {
+    if (widget.fixedType != null) {
+      newNote(context, widget.fixedType!, label: _label);
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final t in [
+              (NoteType.text, 'Text note', 'Rich text with headings, lists and tables'),
+              (NoteType.checklist, 'Checklist', 'To-dos and shopping lists'),
+              (NoteType.voice, 'Voice note', 'Record audio or dictate to text'),
+              (NoteType.sketch, 'Sketch', 'Draw or handwrite with your finger'),
+            ])
+              ListTile(
+                leading: Icon(noteTypeIcon(t.$1)),
+                title: Text(t.$2),
+                subtitle: Text(t.$3),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  newNote(context, t.$1, label: _label);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _actions(BuildContext context, Note n) async {
+    final store = context.read<AppStore>();
+    await showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (n.deleted) ...[
+                ListTile(
+                  leading: const Icon(Icons.restore),
+                  title: const Text('Restore'),
+                  onTap: () {
+                    store.restoreNote(n);
+                    Navigator.pop(ctx);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.delete_forever),
+                  title: const Text('Delete forever'),
+                  onTap: () {
+                    store.deleteNoteForever(n);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ] else ...[
+                ListTile(
+                  leading: Icon(n.pinned ? Icons.push_pin : Icons.push_pin_outlined),
+                  title: Text(n.pinned ? 'Unpin' : 'Pin to top'),
+                  onTap: () {
+                    n.pinned = !n.pinned;
+                    store.changed();
+                    Navigator.pop(ctx);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(n.favorite ? Icons.star : Icons.star_border),
+                  title: Text(n.favorite ? 'Remove from favourites' : 'Add to favourites'),
+                  onTap: () {
+                    n.favorite = !n.favorite;
+                    store.changed();
+                    Navigator.pop(ctx);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(n.archived ? Icons.unarchive : Icons.archive_outlined),
+                  title: Text(n.archived ? 'Unarchive' : 'Archive'),
+                  onTap: () {
+                    n.archived = !n.archived;
+                    store.changed();
+                    Navigator.pop(ctx);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: const Text('Duplicate'),
+                  onTap: () {
+                    store.duplicateNote(n);
+                    Navigator.pop(ctx);
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (var i = 0; i < noteColors.length; i++)
+                        GestureDetector(
+                          onTap: () {
+                            n.color = i;
+                            store.changed();
+                            Navigator.pop(ctx);
+                          },
+                          child: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: i == 0 ? Theme.of(ctx).colorScheme.surface : noteColor(ctx, i),
+                            child: i == 0 ? const Icon(Icons.format_color_reset, size: 16) : null,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Move to trash'),
+                  onTap: () {
+                    store.trashNote(n);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<AppStore>();
+    final notes = _notes(store);
+    final grid = store.settings.gridView;
+    return Scaffold(
+      appBar: AppBar(
+        title: _searching
+            ? TextField(
+                autofocus: true,
+                decoration: const InputDecoration(hintText: 'Search notes', border: InputBorder.none, filled: false),
+                onChanged: (v) => setState(() => _search = v),
+              )
+            : Text(_title),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              _search = '';
+            }),
+          ),
+          IconButton(
+            icon: Icon(grid ? Icons.view_agenda_outlined : Icons.grid_view),
+            tooltip: grid ? 'List view' : 'Grid view',
+            onPressed: () {
+              store.settings.gridView = !grid;
+              store.changed();
+            },
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v.startsWith('sort:')) {
+                store.settings.sort = v.substring(5);
+                store.changed();
+              } else if (v == 'empty') {
+                confirm(context, 'Empty trash?', 'All notes in the trash will be deleted forever.').then((ok) {
+                  if (ok) store.emptyTrash();
+                });
+              } else {
+                setState(() => _view = NotesView.values.byName(v));
+              }
+            },
+            itemBuilder: (_) => [
+              if (widget.fixedType == null) ...[
+                const PopupMenuItem(value: 'all', child: Text('All notes')),
+                const PopupMenuItem(value: 'favorites', child: Text('Favourites')),
+                const PopupMenuItem(value: 'reminders', child: Text('Reminders')),
+                const PopupMenuItem(value: 'archive', child: Text('Archive')),
+                const PopupMenuItem(value: 'trash', child: Text('Trash')),
+                const PopupMenuDivider(),
+              ],
+              CheckedPopupMenuItem(
+                value: 'sort:updated',
+                checked: store.settings.sort == 'updated',
+                child: const Text('Sort: last edited'),
+              ),
+              CheckedPopupMenuItem(
+                value: 'sort:created',
+                checked: store.settings.sort == 'created',
+                child: const Text('Sort: date created'),
+              ),
+              CheckedPopupMenuItem(
+                value: 'sort:title',
+                checked: store.settings.sort == 'title',
+                child: const Text('Sort: title A–Z'),
+              ),
+              CheckedPopupMenuItem(
+                value: 'sort:color',
+                checked: store.settings.sort == 'color',
+                child: const Text('Sort: colour'),
+              ),
+              if (_view == NotesView.trash) const PopupMenuItem(value: 'empty', child: Text('Empty trash')),
+            ],
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (_view == NotesView.all && widget.fixedType == null)
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: const Text('All'),
+                      selected: _label == null,
+                      onSelected: (_) => setState(() => _label = null),
+                    ),
+                  ),
+                  for (final l in store.labels)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: GestureDetector(
+                        onLongPress: () async {
+                          if (await confirm(context, 'Delete label "$l"?', 'Notes keep their content.')) {
+                            store.deleteLabel(l);
+                            if (_label == l) setState(() => _label = null);
+                          }
+                        },
+                        child: ChoiceChip(
+                          label: Text(l),
+                          selected: _label == l,
+                          onSelected: (_) => setState(() => _label = l),
+                        ),
+                      ),
+                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 18),
+                    label: const Text('Label'),
+                    onPressed: () async {
+                      final l = await promptText(context, 'New label', hint: 'e.g. Work, Study, Ideas');
+                      if (l != null) store.addLabel(l);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          if (_view == NotesView.trash && notes.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Long-press a note to restore or delete it forever.'),
+            ),
+          Expanded(
+            child: notes.isEmpty
+                ? EmptyState(
+                    icon: _view == NotesView.trash ? Icons.delete_outline : Icons.note_alt_outlined,
+                    title: _search.isNotEmpty ? 'No matches' : 'Nothing here yet',
+                    subtitle: _view == NotesView.all ? 'Tap + to create a note.' : '',
+                  )
+                : grid
+                ? _MasonryGrid(
+                    notes: notes,
+                    onTap: (n) => _view == NotesView.trash ? _actions(context, n) : openNote(context, n),
+                    onLong: (n) => _actions(context, n),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                    itemCount: notes.length,
+                    itemBuilder: (_, i) => NoteCard(
+                      note: notes[i],
+                      onTap: () => _view == NotesView.trash ? _actions(context, notes[i]) : openNote(context, notes[i]),
+                      onLongPress: () => _actions(context, notes[i]),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: _view == NotesView.trash || _view == NotesView.archive
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => _create(context),
+              icon: const Icon(Icons.add),
+              label: const Text('New'),
+            ),
+    );
+  }
+}
+
+/// Two-column staggered layout without extra packages.
+class _MasonryGrid extends StatelessWidget {
+  const _MasonryGrid({required this.notes, required this.onTap, required this.onLong});
+  final List<Note> notes;
+  final void Function(Note) onTap;
+  final void Function(Note) onLong;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = <Note>[], right = <Note>[];
+    for (var i = 0; i < notes.length; i++) {
+      (i.isEven ? left : right).add(notes[i]);
+    }
+    Widget col(List<Note> list) => Expanded(
+      child: Column(
+        children: [
+          for (final n in list) NoteCard(note: n, compact: true, onTap: () => onTap(n), onLongPress: () => onLong(n)),
+        ],
+      ),
+    );
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [col(left), col(right)]),
+    );
+  }
+}
+
+class NoteCard extends StatelessWidget {
+  const NoteCard({super.key, required this.note, required this.onTap, this.onLongPress, this.compact = false});
+  final Note note;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bg = noteColor(context, note.color);
+    final n = note;
+    Widget preview;
+    if (n.locked) {
+      preview = Row(
+        children: [
+          Icon(Icons.lock, size: 16, color: cs.onSurfaceVariant),
+          const SizedBox(width: 6),
+          const Text('Locked note'),
+        ],
+      );
+    } else {
+      switch (n.type) {
+        case NoteType.checklist:
+          preview = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final it in n.items.where((i) => i.text.isNotEmpty).take(compact ? 5 : 3))
+                Row(
+                  children: [
+                    Icon(
+                      it.done ? Icons.check_box : Icons.check_box_outline_blank,
+                      size: 16,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        it.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(decoration: it.done ? TextDecoration.lineThrough : null),
+                      ),
+                    ),
+                  ],
+                ),
+              if (n.items.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: LinearProgressIndicator(
+                    value: n.doneCount / n.items.length,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+            ],
+          );
+        case NoteType.voice:
+          preview = Row(
+            children: [
+              Icon(Icons.graphic_eq, color: cs.primary),
+              const SizedBox(width: 6),
+              Text(n.audioPath == null ? 'No recording' : duration(n.audioSeconds)),
+              if (n.body.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(child: Text(n.body, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ],
+            ],
+          );
+        case NoteType.sketch:
+          preview = SizedBox(
+            height: 90,
+            child: CustomPaint(painter: SketchPreviewPainter(n.strokes), size: Size.infinite),
+          );
+        default:
+          preview = ClipRect(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: compact ? 160 : 70),
+              child: IgnorePointer(child: MarkdownView(n.body, maxBlocks: compact ? 8 : 3)),
+            ),
+          );
+      }
+    }
+    return Card(
+      color: bg,
+      margin: const EdgeInsets.all(4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!n.locked && n.images.isNotEmpty && File(n.images.first).existsSync())
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.file(
+                      File(n.images.first),
+                      height: compact ? 110 : 80,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              Row(
+                children: [
+                  if (n.pinned)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Icon(Icons.push_pin, size: 14, color: cs.primary),
+                    ),
+                  if (n.favorite)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 4),
+                      child: Icon(Icons.star, size: 14, color: Colors.amber),
+                    ),
+                  Expanded(
+                    child: Text(
+                      n.title.isEmpty ? 'Untitled' : n.title,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              preview,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(relative(n.updated), style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                  if (n.reminder != null)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.alarm, size: 12, color: cs.onSurfaceVariant),
+                        Text(' ${relative(n.reminder!)}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                      ],
+                    ),
+                  for (final l in n.labels.take(2))
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: cs.onSurface.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(l, style: const TextStyle(fontSize: 11)),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SketchPreviewPainter extends CustomPainter {
+  SketchPreviewPainter(this.strokes);
+  final List<Stroke> strokes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (strokes.isEmpty) return;
+    var minX = double.infinity, minY = double.infinity, maxX = -double.infinity, maxY = -double.infinity;
+    for (final s in strokes) {
+      for (var i = 0; i + 1 < s.points.length; i += 2) {
+        minX = minX < s.points[i] ? minX : s.points[i];
+        maxX = maxX > s.points[i] ? maxX : s.points[i];
+        minY = minY < s.points[i + 1] ? minY : s.points[i + 1];
+        maxY = maxY > s.points[i + 1] ? maxY : s.points[i + 1];
+      }
+    }
+    final w = (maxX - minX).clamp(1, double.infinity), h = (maxY - minY).clamp(1, double.infinity);
+    final scale = [size.width / w, size.height / h, 1.0].reduce((a, b) => a < b ? a : b);
+    canvas.save();
+    canvas.translate(-minX * scale, -minY * scale);
+    for (final s in strokes) {
+      final p = Paint()
+        ..color = Color(s.color)
+        ..strokeWidth = (s.width * scale).clamp(1, 10).toDouble()
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      final path = Path();
+      for (var i = 0; i + 1 < s.points.length; i += 2) {
+        final x = s.points[i] * scale, y = s.points[i + 1] * scale;
+        i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      }
+      canvas.drawPath(path, p);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant SketchPreviewPainter old) => true;
+}
