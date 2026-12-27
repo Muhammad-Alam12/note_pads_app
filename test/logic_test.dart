@@ -139,4 +139,24 @@ void main() {
       expect(s2.searchAll('ahmed').single.kind, 'Khata');
     });
   });
+
+  test('private notes are hidden from normal lists and fields round-trip', () {
+    final store = AppStore(MemoryStorage());
+    final a = store.createNote(title: 'Public');
+    final b = store.createNote(title: 'Secret');
+    b.hidden = true;
+    expect(store.activeNotes.map((n) => n.title), ['Public']);
+    expect(store.privateNotes.single.title, 'Secret');
+    expect(store.queryNotes(search: 'secret'), isEmpty);
+    final copy = Note.fromJson(b.toJson());
+    expect(copy.hidden, true);
+    expect(a.hidden, false);
+    final p = KhataParty(id: 'p', name: 'Ali', dueDate: DateTime(2027, 1, 5));
+    expect(KhataParty.fromJson(p.toJson()).dueDate, DateTime(2027, 1, 5));
+    final s = AppSettings(biometric: true, lastBackup: DateTime(2026, 12, 27));
+    final s2 = AppSettings.fromJson(s.toJson());
+    expect(s2.biometric, true);
+    expect(s2.autoBackup, true);
+    expect(s2.lastBackup, DateTime(2026, 12, 27));
+  });
 }

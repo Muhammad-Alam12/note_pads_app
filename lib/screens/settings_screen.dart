@@ -4,7 +4,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../services/auth_service.dart';
+import '../services/backup_service.dart';
 import '../services/export_service.dart';
+import '../utils/format.dart';
 import '../store.dart';
 import '../widgets/common.dart';
 import 'habits_screen.dart';
@@ -28,6 +31,7 @@ class SettingsScreen extends StatelessWidget {
       if (!await confirm(context, 'Restore backup?', 'This replaces everything currently in the app.', ok: 'Restore')) {
         return;
       }
+      await BackupService.run(store, force: true, tag: 'before_restore');
       final pin = store.settings.pin;
       store.importJson(data);
       if (store.settings.pin.isEmpty) store.settings.pin = pin;
@@ -37,6 +41,51 @@ class SettingsScreen extends StatelessWidget {
     } catch (e) {
       if (context.mounted) toast(context, 'Restore failed: $e');
     }
+  }
+
+  Future<void> _restoreSnapshot(BuildContext context) async {
+    final store = context.read<AppStore>();
+    final files = await BackupService.list();
+    if (!context.mounted) return;
+    if (files.isEmpty) {
+      toast(context, 'No saved backups yet');
+      return;
+    }
+    final pick = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (var i = 0; i < files.length; i++)
+              ListTile(
+                leading: Icon(files[i].path.contains('manual') ? Icons.save_outlined : Icons.backup_outlined),
+                title: Text(dateTime(files[i].statSync().modified)),
+                subtitle: Text('${(files[i].lengthSync() / 1024).toStringAsFixed(0)} KB'),
+                onTap: () => Navigator.pop(ctx, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (pick == null || !context.mounted) return;
+    if (!await confirm(
+      context,
+      'Restore this backup?',
+      'Your current data is saved first, then replaced.',
+      ok: 'Restore',
+    )) {
+      return;
+    }
+    await BackupService.run(store, force: true, tag: 'before_restore');
+    final data = await BackupService.read(files[pick]);
+    final pin = store.settings.pin;
+    store.importJson(data);
+    if (store.settings.pin.isEmpty) store.settings.pin = pin;
+    store.unlocked = true;
+    await store.flush();
+    if (context.mounted) toast(context, 'Backup restored');
   }
 
   @override
@@ -168,6 +217,37 @@ class SettingsScreen extends StatelessWidget {
                 }
               },
             ),
+          if (s.pin.isNotEmpty) ...[
+            SwitchListTile(
+              secondary: const Icon(Icons.fingerprint_rounded),
+              title: const Text('Unlock with fingerprint / face'),
+              value: s.biometric,
+              onChanged: (v) async {
+                if (v && !await AuthService.available()) {
+                  if (context.mounted) toast(context, 'No fingerprint or screen lock set up on this phone');
+                  return;
+                }
+                if (v && !await AuthService.authenticate('Confirm to turn on fingerprint unlock')) return;
+                s.biometric = v;
+                store.changed();
+              },
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.timer_outlined),
+              title: const Text('Lock again after 30 s away'),
+              value: s.lockOnResume,
+              onChanged: (v) {
+                s.lockOnResume = v;
+                store.changed();
+              },
+            ),
+          ],
+          ListTile(
+            leading: const Icon(Icons.shield_moon_outlined),
+            title: Text('Private notes (${store.privateNotes.length})'),
+            subtitle: const Text('Hidden from lists and search'),
+            onTap: () => openPrivateNotes(context),
+          ),
           const SectionTitle('Money'),
           ListTile(
             leading: const Icon(Icons.currency_exchange),
@@ -213,6 +293,36 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => push(context, const _NotesView(view: NotesView.trash)),
           ),
           const SectionTitle('Backup'),
+          SwitchListTile(
+            secondary: const Icon(Icons.backup_outlined),
+            title: const Text('Automatic daily backup'),
+            subtitle: Text(
+              s.lastBackup == null
+                  ? 'No backup yet'
+                  : 'Last backup: ${dateTime(s.lastBackup!)}\nAlso saved in Download/NotePadsPro',
+            ),
+            isThreeLine: s.lastBackup != null,
+            value: s.autoBackup,
+            onChanged: (v) {
+              s.autoBackup = v;
+              store.changed();
+              if (v) BackupService.run(store);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.save_outlined),
+            title: const Text('Back up now'),
+            onTap: () async {
+              final f = await BackupService.run(store, force: true, tag: 'manual');
+              if (context.mounted) toast(context, f == null ? 'Nothing to back up yet' : 'Backup saved');
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.history_rounded),
+            title: const Text('Restore a saved backup'),
+            subtitle: const Text('Pick from the last 10 automatic backups'),
+            onTap: () => _restoreSnapshot(context),
+          ),
           ListTile(
             leading: const Icon(Icons.cloud_upload_outlined),
             title: const Text('Back up everything'),

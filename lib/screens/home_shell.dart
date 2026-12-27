@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
+import '../services/share_intent_service.dart';
 import '../widgets/brand.dart';
 import 'dashboard_screen.dart';
 import 'docs_screen.dart';
@@ -23,6 +24,27 @@ class HomeShell extends StatefulWidget {
 
 class HomeShellState extends State<HomeShell> {
   int index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ShareIntentService.listen(_onShared);
+    ShareIntentService.initial().then((t) {
+      if (t != null && t.trim().isNotEmpty) _onShared(t);
+    });
+  }
+
+  /// Text shared from another app becomes a new note.
+  void _onShared(String text) {
+    if (!mounted) return;
+    final store = context.read<AppStore>();
+    final lines = text.trim().split('\n');
+    final first = lines.first.trim();
+    final title = lines.length > 1 && first.length <= 80 ? first : '';
+    final body = title.isEmpty ? text.trim() : lines.skip(1).join('\n').trim();
+    final n = store.createNote(title: title, body: body);
+    openNote(context, n);
+  }
 
   void go(int i) => setState(() => index = i);
 

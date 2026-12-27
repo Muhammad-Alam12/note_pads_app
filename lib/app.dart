@@ -6,8 +6,42 @@ import 'screens/lock_screen.dart';
 import 'store.dart';
 import 'widgets/brand.dart';
 
-class NotePadsApp extends StatelessWidget {
+class NotePadsApp extends StatefulWidget {
   const NotePadsApp({super.key});
+
+  @override
+  State<NotePadsApp> createState() => _NotePadsAppState();
+}
+
+class _NotePadsAppState extends State<NotePadsApp> with WidgetsBindingObserver {
+  DateTime? _pausedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final store = context.read<AppStore>();
+    if (state == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+      store.flush();
+    } else if (state == AppLifecycleState.resumed) {
+      final away = _pausedAt == null ? Duration.zero : DateTime.now().difference(_pausedAt!);
+      if (store.settings.pin.isNotEmpty && store.settings.lockOnResume && away.inSeconds >= 30 && store.unlocked) {
+        store.unlocked = false;
+        store.changed();
+      }
+    }
+  }
 
   ThemeData _theme(Color seed, Brightness b) {
     final dark = b == Brightness.dark;

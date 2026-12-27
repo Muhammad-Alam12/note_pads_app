@@ -392,6 +392,26 @@ class _NoteEditorState extends State<NoteEditor> {
     _save();
   }
 
+  /// Stable re-order of checklist items (and their controllers).
+  void _reorder(int Function(ChecklistItem a, ChecklistItem b) compare) {
+    _save();
+    setState(() {
+      final pairs = List.generate(n.items.length, (i) => (n.items[i], _items[i], _itemFocus[i], i));
+      pairs.sort((a, b) {
+        final c = compare(a.$1, b.$1);
+        return c != 0 ? c : a.$4 - b.$4;
+      });
+      n.items = pairs.map((p) => p.$1).toList();
+      _items
+        ..clear()
+        ..addAll(pairs.map((p) => p.$2));
+      _itemFocus
+        ..clear()
+        ..addAll(pairs.map((p) => p.$3));
+    });
+    _save();
+  }
+
   Widget _checklist() {
     final cs = Theme.of(context).colorScheme;
     return Column(
@@ -442,7 +462,11 @@ class _NoteEditorState extends State<NoteEditor> {
                   value: it.done,
                   onChanged: (v) {
                     setState(() => it.done = v ?? false);
-                    _save();
+                    if (n.checkedToBottom) {
+                      _reorder((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+                    } else {
+                      _save();
+                    }
                   },
                 ),
                 Expanded(
@@ -565,17 +589,27 @@ class _NoteEditorState extends State<NoteEditor> {
                     });
                     _save();
                   case 'sortchecked':
-                    setState(() {
+                    _reorder((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+                  case 'sortaz':
+                    _reorder((a, b) => a.text.toLowerCase().compareTo(b.text.toLowerCase()));
+                  case 'autobottom':
+                    n.checkedToBottom = !n.checkedToBottom;
+                    if (n.checkedToBottom) {
+                      _reorder((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+                    } else {
+                      setState(() {});
                       _save();
-                      final pairs = List.generate(n.items.length, (i) => (n.items[i], _items[i], _itemFocus[i]));
-                      pairs.sort((a, b) => (a.$1.done ? 1 : 0) - (b.$1.done ? 1 : 0));
-                      n.items = pairs.map((p) => p.$1).toList();
-                      _items
-                        ..clear()
-                        ..addAll(pairs.map((p) => p.$2));
-                      _itemFocus
-                        ..clear()
-                        ..addAll(pairs.map((p) => p.$3));
+                    }
+                  case 'removechecked':
+                    _save();
+                    setState(() {
+                      for (var i = n.items.length - 1; i >= 0; i--) {
+                        if (n.items[i].done) {
+                          n.items.removeAt(i);
+                          _items.removeAt(i).dispose();
+                          _itemFocus.removeAt(i).dispose();
+                        }
+                      }
                     });
                     _save();
                   case 'delete':
@@ -587,7 +621,15 @@ class _NoteEditorState extends State<NoteEditor> {
               itemBuilder: (_) => [
                 PopupMenuItem(value: 'convert', child: Text(isText ? 'Convert to checklist' : 'Convert to text note')),
                 if (isText) const PopupMenuItem(value: 'find', child: Text('Find & replace')),
+                if (!isText) const PopupMenuItem(value: 'sortaz', child: Text('Sort A–Z')),
                 if (!isText) const PopupMenuItem(value: 'sortchecked', child: Text('Move checked to bottom')),
+                if (!isText)
+                  CheckedPopupMenuItem(
+                    value: 'autobottom',
+                    checked: n.checkedToBottom,
+                    child: const Text('Always keep checked at bottom'),
+                  ),
+                if (!isText) const PopupMenuItem(value: 'removechecked', child: Text('Delete checked items')),
                 if (!isText) const PopupMenuItem(value: 'uncheck', child: Text('Uncheck all')),
                 PopupMenuItem(value: 'lock', child: Text(n.locked ? 'Remove lock' : 'Lock note')),
                 PopupMenuItem(value: 'archive', child: Text(n.archived ? 'Unarchive' : 'Archive')),

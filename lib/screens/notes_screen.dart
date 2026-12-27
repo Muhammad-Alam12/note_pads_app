@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/export_service.dart';
 import '../store.dart';
 import '../utils/format.dart';
 import '../widgets/brand.dart';
@@ -12,7 +13,7 @@ import '../widgets/markdown_view.dart';
 import 'dashboard_screen.dart' show noteTypeIcon;
 import 'nav.dart';
 
-enum NotesView { all, favorites, reminders, archive, trash }
+enum NotesView { all, favorites, reminders, archive, trash, private }
 
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key, this.fixedType, this.initialView = NotesView.all});
@@ -28,6 +29,159 @@ class _NotesScreenState extends State<NotesScreen> {
   String? _label;
   late NotesView _view = widget.initialView;
   bool _searching = false;
+  final Set<String> _sel = {};
+  bool get _selecting => _sel.isNotEmpty;
+
+  void _toggle(Note n) => setState(() => _sel.contains(n.id) ? _sel.remove(n.id) : _sel.add(n.id));
+
+  void _tap(BuildContext context, Note n) {
+    if (_selecting) return _toggle(n);
+    if (_view == NotesView.trash) {
+      _actions(context, n);
+    } else {
+      openNote(context, n);
+    }
+  }
+
+  List<Note> _selected(AppStore store) => store.notes.where((n) => _sel.contains(n.id)).toList();
+
+  Future<void> _bulk(BuildContext context, String action, List<Note> all) async {
+    final store = context.read<AppStore>();
+    final list = _selected(store);
+    switch (action) {
+      case 'all':
+        setState(() => _sel.addAll(all.map((n) => n.id)));
+        return;
+      case 'pin':
+        final pin = !list.every((n) => n.pinned);
+        for (final n in list) {
+          n.pinned = pin;
+        }
+      case 'fav':
+        final fav = !list.every((n) => n.favorite);
+        for (final n in list) {
+          n.favorite = fav;
+        }
+      case 'archive':
+        for (final n in list) {
+          n.archived = !n.archived;
+        }
+      case 'private':
+        final hide = !list.every((n) => n.hidden);
+        if (hide && store.settings.pin.isEmpty && context.mounted) {
+          toast(context, 'Tip: set a PIN in Settings to protect Private notes');
+        }
+        for (final n in list) {
+          n.hidden = hide;
+          n.pinned = false;
+        }
+      case 'label':
+        final l = await showModalBottomSheet<String>(
+          context: context,
+          showDragHandle: true,
+          builder: (ctx) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final l in store.labels)
+                  ListTile(
+                    leading: const Icon(Icons.label_outline),
+                    title: Text(l),
+                    onTap: () => Navigator.pop(ctx, l),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: const Text('New label'),
+                  onTap: () => Navigator.pop(ctx, '+'),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (l == null || !context.mounted) return;
+        final label = l == '+' ? await promptText(context, 'New label') : l;
+        if (label == null || label.trim().isEmpty) return;
+        store.addLabel(label);
+        for (final n in list) {
+          if (!n.labels.contains(label.trim())) n.labels.add(label.trim());
+        }
+      case 'share':
+        final text = list
+            .where((n) => !n.locked)
+            .map((n) => [if (n.title.isNotEmpty) n.title, n.plainText].join('\n'))
+            .join('\n\n———\n\n');
+        await ExportService.shareText(text, subject: '${list.length} notes');
+      case 'delete':
+        if (_view == NotesView.trash) {
+          if (!await confirm(context, 'Delete ${list.length} notes forever?', 'This cannot be undone.')) return;
+          for (final n in list) {
+            store.deleteNoteForever(n);
+          }
+        } else {
+          for (final n in list) {
+            store.trashNote(n);
+          }
+          if (context.mounted) toast(context, '${list.length} moved to trash');
+        }
+      case 'restore':
+        for (final n in list) {
+          store.restoreNote(n);
+        }
+    }
+    store.changed();
+    setState(_sel.clear);
+  }
+
+  PreferredSizeWidget _selectionBar(BuildContext context, List<Note> all) {
+    final trash = _view == NotesView.trash;
+    return AppBar(
+      leading: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_sel.clear)),
+      title: Text('${_sel.length} selected'),
+      actions: [
+        IconButton(
+          tooltip: 'Select all',
+          icon: const Icon(Icons.select_all),
+          onPressed: () => _bulk(context, 'all', all),
+        ),
+        if (trash)
+          IconButton(
+            tooltip: 'Restore',
+            icon: const Icon(Icons.restore),
+            onPressed: () => _bulk(context, 'restore', all),
+          )
+        else ...[
+          IconButton(
+            tooltip: 'Pin',
+            icon: const Icon(Icons.push_pin_outlined),
+            onPressed: () => _bulk(context, 'pin', all),
+          ),
+          IconButton(
+            tooltip: 'Label',
+            icon: const Icon(Icons.label_outline),
+            onPressed: () => _bulk(context, 'label', all),
+          ),
+        ],
+        IconButton(
+          tooltip: 'Delete',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => _bulk(context, 'delete', all),
+        ),
+        if (!trash)
+          PopupMenuButton<String>(
+            onSelected: (v) => _bulk(context, v, all),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'fav', child: Text('Favourite')),
+              PopupMenuItem(value: 'archive', child: Text(_view == NotesView.archive ? 'Unarchive' : 'Archive')),
+              PopupMenuItem(
+                value: 'private',
+                child: Text(_view == NotesView.private ? 'Remove from Private' : 'Move to Private'),
+              ),
+              const PopupMenuItem(value: 'share', child: Text('Share as text')),
+            ],
+          ),
+      ],
+    );
+  }
 
   String get _title {
     if (widget.fixedType != null) {
@@ -43,6 +197,7 @@ class _NotesScreenState extends State<NotesScreen> {
       NotesView.reminders => 'Reminders',
       NotesView.archive => 'Archive',
       NotesView.trash => 'Trash',
+      NotesView.private => 'Private notes',
       _ => 'Notes',
     };
   }
@@ -53,6 +208,8 @@ class _NotesScreenState extends State<NotesScreen> {
         return store.archivedNotes..sort((a, b) => b.updated.compareTo(a.updated));
       case NotesView.trash:
         return store.trashedNotes..sort((a, b) => b.updated.compareTo(a.updated));
+      case NotesView.private:
+        return store.privateNotes;
       case NotesView.reminders:
         return store.activeNotes.where((n) => n.reminder != null).toList()
           ..sort((a, b) => a.reminder!.compareTo(b.reminder!));
@@ -204,169 +361,187 @@ class _NotesScreenState extends State<NotesScreen> {
     final store = context.watch<AppStore>();
     final notes = _notes(store);
     final grid = store.settings.gridView;
-    return Scaffold(
-      appBar: AppBar(
-        title: _searching
-            ? TextField(
-                autofocus: true,
-                decoration: const InputDecoration(hintText: 'Search notes', border: InputBorder.none, filled: false),
-                onChanged: (v) => setState(() => _search = v),
-              )
-            : Text(_title),
-        actions: [
-          IconButton(
-            icon: Icon(_searching ? Icons.close : Icons.search),
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              _search = '';
-            }),
-          ),
-          IconButton(
-            icon: Icon(grid ? Icons.view_agenda_outlined : Icons.grid_view),
-            tooltip: grid ? 'List view' : 'Grid view',
-            onPressed: () {
-              store.settings.gridView = !grid;
-              store.changed();
-            },
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v.startsWith('sort:')) {
-                store.settings.sort = v.substring(5);
-                store.changed();
-              } else if (v == 'empty') {
-                confirm(context, 'Empty trash?', 'All notes in the trash will be deleted forever.').then((ok) {
-                  if (ok) store.emptyTrash();
-                });
-              } else {
-                setState(() => _view = NotesView.values.byName(v));
-              }
-            },
-            itemBuilder: (_) => [
-              if (widget.fixedType == null) ...[
-                const PopupMenuItem(value: 'all', child: Text('All notes')),
-                const PopupMenuItem(value: 'favorites', child: Text('Favourites')),
-                const PopupMenuItem(value: 'reminders', child: Text('Reminders')),
-                const PopupMenuItem(value: 'archive', child: Text('Archive')),
-                const PopupMenuItem(value: 'trash', child: Text('Trash')),
-                const PopupMenuDivider(),
-              ],
-              CheckedPopupMenuItem(
-                value: 'sort:updated',
-                checked: store.settings.sort == 'updated',
-                child: const Text('Sort: last edited'),
-              ),
-              CheckedPopupMenuItem(
-                value: 'sort:created',
-                checked: store.settings.sort == 'created',
-                child: const Text('Sort: date created'),
-              ),
-              CheckedPopupMenuItem(
-                value: 'sort:title',
-                checked: store.settings.sort == 'title',
-                child: const Text('Sort: title A–Z'),
-              ),
-              CheckedPopupMenuItem(
-                value: 'sort:color',
-                checked: store.settings.sort == 'color',
-                child: const Text('Sort: colour'),
-              ),
-              if (_view == NotesView.trash) const PopupMenuItem(value: 'empty', child: Text('Empty trash')),
-            ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (_view == NotesView.all && widget.fixedType == null)
-            SizedBox(
-              height: 52,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: const Text('All'),
-                      selected: _label == null,
-                      onSelected: (_) => setState(() => _label = null),
-                    ),
-                  ),
-                  for (final l in store.labels)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: GestureDetector(
-                        onLongPress: () async {
-                          if (await confirm(context, 'Delete label "$l"?', 'Notes keep their content.')) {
-                            store.deleteLabel(l);
-                            if (_label == l) setState(() => _label = null);
-                          }
-                        },
-                        child: ChoiceChip(
-                          label: Text(l),
-                          selected: _label == l,
-                          onSelected: (_) => setState(() => _label = l),
+    _sel.removeWhere((id) => !notes.any((n) => n.id == id));
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_sel.clear);
+      },
+      child: Scaffold(
+        appBar: _selecting
+            ? _selectionBar(context, notes)
+            : AppBar(
+                title: _searching
+                    ? TextField(
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          hintText: 'Search notes',
+                          border: InputBorder.none,
+                          filled: false,
                         ),
-                      ),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 18),
-                    label: const Text('Label'),
-                    onPressed: () async {
-                      final l = await promptText(context, 'New label', hint: 'e.g. Work, Study, Ideas');
-                      if (l != null) store.addLabel(l);
+                        onChanged: (v) => setState(() => _search = v),
+                      )
+                    : Text(_title),
+                actions: [
+                  IconButton(
+                    icon: Icon(_searching ? Icons.close : Icons.search),
+                    onPressed: () => setState(() {
+                      _searching = !_searching;
+                      _search = '';
+                    }),
+                  ),
+                  IconButton(
+                    icon: Icon(grid ? Icons.view_agenda_outlined : Icons.grid_view),
+                    tooltip: grid ? 'List view' : 'Grid view',
+                    onPressed: () {
+                      store.settings.gridView = !grid;
+                      store.changed();
                     },
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v.startsWith('sort:')) {
+                        store.settings.sort = v.substring(5);
+                        store.changed();
+                      } else if (v == 'empty') {
+                        confirm(context, 'Empty trash?', 'All notes in the trash will be deleted forever.').then((ok) {
+                          if (ok) store.emptyTrash();
+                        });
+                      } else if (v == 'private') {
+                        openPrivateNotes(context);
+                      } else if (v == 'select') {
+                        if (notes.isNotEmpty) setState(() => _sel.add(notes.first.id));
+                      } else {
+                        setState(() => _view = NotesView.values.byName(v));
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (widget.fixedType == null) ...[
+                        const PopupMenuItem(value: 'all', child: Text('All notes')),
+                        const PopupMenuItem(value: 'favorites', child: Text('Favourites')),
+                        const PopupMenuItem(value: 'reminders', child: Text('Reminders')),
+                        const PopupMenuItem(value: 'archive', child: Text('Archive')),
+                        const PopupMenuItem(value: 'trash', child: Text('Trash')),
+                        const PopupMenuItem(value: 'private', child: Text('Private notes 🔒')),
+                        const PopupMenuItem(value: 'select', child: Text('Select notes')),
+                        const PopupMenuDivider(),
+                      ],
+                      CheckedPopupMenuItem(
+                        value: 'sort:updated',
+                        checked: store.settings.sort == 'updated',
+                        child: const Text('Sort: last edited'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'sort:created',
+                        checked: store.settings.sort == 'created',
+                        child: const Text('Sort: date created'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'sort:title',
+                        checked: store.settings.sort == 'title',
+                        child: const Text('Sort: title A–Z'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'sort:color',
+                        checked: store.settings.sort == 'color',
+                        child: const Text('Sort: colour'),
+                      ),
+                      if (_view == NotesView.trash) const PopupMenuItem(value: 'empty', child: Text('Empty trash')),
+                    ],
                   ),
                 ],
               ),
-            ),
-          if (_view == NotesView.trash && notes.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text('Long-press a note to restore or delete it forever.'),
-            ),
-          Expanded(
-            child: notes.isEmpty
-                ? EmptyState(
-                    icon: _view == NotesView.trash ? Icons.delete_outline : Icons.note_alt_outlined,
-                    title: _search.isNotEmpty ? 'No matches' : 'Nothing here yet',
-                    subtitle: _view == NotesView.all ? 'Tap + to create a note.' : '',
-                  )
-                : grid
-                ? _MasonryGrid(
-                    notes: notes,
-                    onTap: (n) => _view == NotesView.trash ? _actions(context, n) : openNote(context, n),
-                    onLong: (n) => _actions(context, n),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
-                    itemCount: notes.length,
-                    itemBuilder: (_, i) => NoteCard(
-                      note: notes[i],
-                      onTap: () => _view == NotesView.trash ? _actions(context, notes[i]) : openNote(context, notes[i]),
-                      onLongPress: () => _actions(context, notes[i]),
+        body: Column(
+          children: [
+            if (_view == NotesView.all && widget.fixedType == null)
+              SizedBox(
+                height: 52,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: const Text('All'),
+                        selected: _label == null,
+                        onSelected: (_) => setState(() => _label = null),
+                      ),
                     ),
-                  ),
-          ),
-        ],
-      ),
-      floatingActionButton: _view == NotesView.trash || _view == NotesView.archive
-          ? null
-          : FloatingActionButton.extended(
-              heroTag: null,
-              onPressed: () => _create(context),
-              icon: const Icon(Icons.add),
-              label: const Text('New'),
+                    for (final l in store.labels)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(
+                          onLongPress: () async {
+                            if (await confirm(context, 'Delete label "$l"?', 'Notes keep their content.')) {
+                              store.deleteLabel(l);
+                              if (_label == l) setState(() => _label = null);
+                            }
+                          },
+                          child: ChoiceChip(
+                            label: Text(l),
+                            selected: _label == l,
+                            onSelected: (_) => setState(() => _label = l),
+                          ),
+                        ),
+                      ),
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 18),
+                      label: const Text('Label'),
+                      onPressed: () async {
+                        final l = await promptText(context, 'New label', hint: 'e.g. Work, Study, Ideas');
+                        if (l != null) store.addLabel(l);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            if (_view == NotesView.trash && notes.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Text('Long-press a note to restore or delete it forever.'),
+              ),
+            Expanded(
+              child: notes.isEmpty
+                  ? EmptyState(
+                      icon: _view == NotesView.trash ? Icons.delete_outline : Icons.note_alt_outlined,
+                      title: _search.isNotEmpty ? 'No matches' : 'Nothing here yet',
+                      subtitle: _view == NotesView.all ? 'Tap + to create a note.' : '',
+                    )
+                  : grid
+                  ? _MasonryGrid(notes: notes, selected: _sel, onTap: (n) => _tap(context, n), onLong: _toggle)
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 96),
+                      itemCount: notes.length,
+                      itemBuilder: (_, i) => NoteCard(
+                        note: notes[i],
+                        selected: _sel.contains(notes[i].id),
+                        onTap: () => _tap(context, notes[i]),
+                        onLongPress: () => _toggle(notes[i]),
+                      ),
+                    ),
             ),
+          ],
+        ),
+        floatingActionButton:
+            _selecting || _view == NotesView.trash || _view == NotesView.archive || _view == NotesView.private
+            ? null
+            : FloatingActionButton.extended(
+                heroTag: null,
+                onPressed: () => _create(context),
+                icon: const Icon(Icons.add),
+                label: const Text('New'),
+              ),
+      ),
     );
   }
 }
 
 /// Two-column staggered layout without extra packages.
 class _MasonryGrid extends StatelessWidget {
-  const _MasonryGrid({required this.notes, required this.onTap, required this.onLong});
+  const _MasonryGrid({required this.notes, required this.onTap, required this.onLong, this.selected = const {}});
   final List<Note> notes;
+  final Set<String> selected;
   final void Function(Note) onTap;
   final void Function(Note) onLong;
 
@@ -379,7 +554,14 @@ class _MasonryGrid extends StatelessWidget {
     Widget col(List<Note> list) => Expanded(
       child: Column(
         children: [
-          for (final n in list) NoteCard(note: n, compact: true, onTap: () => onTap(n), onLongPress: () => onLong(n)),
+          for (final n in list)
+            NoteCard(
+              note: n,
+              compact: true,
+              selected: selected.contains(n.id),
+              onTap: () => onTap(n),
+              onLongPress: () => onLong(n),
+            ),
         ],
       ),
     );
@@ -391,7 +573,15 @@ class _MasonryGrid extends StatelessWidget {
 }
 
 class NoteCard extends StatelessWidget {
-  const NoteCard({super.key, required this.note, required this.onTap, this.onLongPress, this.compact = false});
+  const NoteCard({
+    super.key,
+    required this.note,
+    required this.onTap,
+    this.onLongPress,
+    this.compact = false,
+    this.selected = false,
+  });
+  final bool selected;
   final Note note;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
@@ -477,7 +667,7 @@ class NoteCard extends StatelessWidget {
           );
       }
     }
-    return PaperCard(
+    final card = PaperCard(
       tint: bg,
       spine: noteSpines[n.color.clamp(0, noteSpines.length - 1)],
       ruled: n.type == NoteType.text && !n.locked,
@@ -551,6 +741,33 @@ class NoteCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (!selected) return card;
+    return Stack(
+      children: [
+        card,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              margin: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Qalam.saffron, width: 3),
+                color: Qalam.saffron.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+        ),
+        const Positioned(
+          top: 12,
+          right: 12,
+          child: CircleAvatar(
+            radius: 12,
+            backgroundColor: Qalam.saffron,
+            child: Icon(Icons.check, size: 16, color: Qalam.ink),
+          ),
+        ),
+      ],
     );
   }
 }

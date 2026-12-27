@@ -129,8 +129,10 @@ class AppStore extends ChangeNotifier {
   }
 
   // ---------------- Notes ----------------
-  List<Note> get activeNotes => notes.where((n) => !n.deleted && !n.archived).toList();
-  List<Note> get archivedNotes => notes.where((n) => n.archived && !n.deleted).toList();
+  List<Note> get activeNotes => notes.where((n) => !n.deleted && !n.archived && !n.hidden).toList();
+  List<Note> get archivedNotes => notes.where((n) => n.archived && !n.deleted && !n.hidden).toList();
+  List<Note> get privateNotes =>
+      notes.where((n) => n.hidden && !n.deleted).toList()..sort((a, b) => b.updated.compareTo(a.updated));
   List<Note> get trashedNotes => notes.where((n) => n.deleted).toList();
 
   Note? noteById(String id) {

@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/auth_service.dart';
 import '../store.dart';
 import '../widgets/common.dart';
 import 'doc_editor.dart';
 import 'khata_screen.dart';
 import 'note_editor.dart';
+import 'notes_screen.dart';
 import 'sheet_editor.dart';
 import 'sketch_screen.dart';
 import 'voice_note_screen.dart';
@@ -14,15 +16,34 @@ import 'voice_note_screen.dart';
 Future<T?> push<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
 
-/// Checks the PIN before showing a locked note.
-Future<bool> unlockNote(BuildContext context, Note n) async {
-  if (!n.locked) return true;
+/// Confirms it's the owner: fingerprint/face when enabled, otherwise the PIN.
+/// With no PIN set, falls back to the phone's own screen lock if it has one.
+Future<bool> verifyUser(BuildContext context, {String title = 'Enter PIN'}) async {
   final store = context.read<AppStore>();
-  if (store.settings.pin.isEmpty) return true;
-  final pin = await askPin(context, title: 'Locked note');
-  if (pin == store.settings.pin) return true;
+  final s = store.settings;
+  if (s.biometric && await AuthService.authenticate(title)) return true;
+  if (!context.mounted) return false;
+  if (s.pin.isEmpty) {
+    if (await AuthService.available()) return AuthService.authenticate(title);
+    return true;
+  }
+  final pin = await askPin(context, title: title);
+  if (pin == s.pin) return true;
   if (context.mounted && pin != null) toast(context, 'Wrong PIN');
   return false;
+}
+
+/// Checks the PIN / fingerprint before showing a locked note.
+Future<bool> unlockNote(BuildContext context, Note n) async {
+  if (!n.locked) return true;
+  if (context.read<AppStore>().settings.pin.isEmpty) return true;
+  return verifyUser(context, title: 'Locked note');
+}
+
+/// Opens the hidden Private folder after verifying the user.
+Future<void> openPrivateNotes(BuildContext context) async {
+  if (!await verifyUser(context, title: 'Private notes')) return;
+  if (context.mounted) await push(context, const NotesScreen(initialView: NotesView.private));
 }
 
 Future<void> openNote(BuildContext context, Note n) async {

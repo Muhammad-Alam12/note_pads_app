@@ -46,6 +46,8 @@ class Note {
     this.deleted = false,
     this.locked = false,
     this.favorite = false,
+    this.hidden = false,
+    this.checkedToBottom = false,
     List<String>? labels,
     List<String>? images,
     this.audioPath,
@@ -74,6 +76,12 @@ class Note {
   bool deleted;
   bool locked;
   bool favorite;
+
+  /// Lives in the Private folder (needs PIN / fingerprint to view).
+  bool hidden;
+
+  /// Checklist: move ticked items to the bottom automatically.
+  bool checkedToBottom;
   List<String> labels;
   List<String> images;
   String? audioPath;
@@ -110,6 +118,8 @@ class Note {
     'deleted': deleted,
     'locked': locked,
     'favorite': favorite,
+    'hidden': hidden,
+    'checkedToBottom': checkedToBottom,
     'labels': labels,
     'images': images,
     'audioPath': audioPath,
@@ -132,6 +142,8 @@ class Note {
     deleted: j['deleted'] == true,
     locked: j['locked'] == true,
     favorite: j['favorite'] == true,
+    hidden: j['hidden'] == true,
+    checkedToBottom: j['checkedToBottom'] == true,
     labels: List<String>.from(j['labels'] ?? const []),
     images: List<String>.from(j['images'] ?? const []),
     audioPath: j['audioPath'] as String?,
@@ -258,12 +270,21 @@ class Expense {
 
 /// A customer or supplier in the Khata (credit ledger) book.
 class KhataParty {
-  KhataParty({required this.id, required this.name, this.phone = '', this.isSupplier = false, DateTime? created})
-    : created = created ?? DateTime.now();
+  KhataParty({
+    required this.id,
+    required this.name,
+    this.phone = '',
+    this.isSupplier = false,
+    this.dueDate,
+    DateTime? created,
+  }) : created = created ?? DateTime.now();
   final String id;
   String name;
   String phone;
   bool isSupplier;
+
+  /// When the outstanding balance should be settled.
+  DateTime? dueDate;
   DateTime created;
 
   Map<String, dynamic> toJson() => {
@@ -271,6 +292,7 @@ class KhataParty {
     'name': name,
     'phone': phone,
     'isSupplier': isSupplier,
+    'dueDate': dueDate?.toIso8601String(),
     'created': created.toIso8601String(),
   };
   factory KhataParty.fromJson(Map<String, dynamic> j) => KhataParty(
@@ -278,6 +300,7 @@ class KhataParty {
     name: j['name'] as String? ?? '',
     phone: j['phone'] as String? ?? '',
     isSupplier: j['isSupplier'] == true,
+    dueDate: j['dueDate'] == null ? null : _date(j['dueDate']),
     created: _date(j['created']),
   );
 }
@@ -387,6 +410,10 @@ class AppSettings {
     this.monthlyBudget = 0,
     this.fontScale = 1.0,
     this.userName = '',
+    this.biometric = false,
+    this.autoBackup = true,
+    this.lastBackup,
+    this.lockOnResume = true,
   });
   String themeMode;
   int seedColor;
@@ -397,6 +424,10 @@ class AppSettings {
   double monthlyBudget;
   double fontScale;
   String userName;
+  bool biometric;
+  bool autoBackup;
+  DateTime? lastBackup;
+  bool lockOnResume;
 
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode,
@@ -408,6 +439,10 @@ class AppSettings {
     'monthlyBudget': monthlyBudget,
     'fontScale': fontScale,
     'userName': userName,
+    'biometric': biometric,
+    'autoBackup': autoBackup,
+    'lastBackup': lastBackup?.toIso8601String(),
+    'lockOnResume': lockOnResume,
   };
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
     themeMode: j['themeMode'] as String? ?? 'system',
@@ -419,6 +454,10 @@ class AppSettings {
     monthlyBudget: _num(j['monthlyBudget']),
     fontScale: j['fontScale'] == null ? 1.0 : _num(j['fontScale']),
     userName: j['userName'] as String? ?? '',
+    biometric: j['biometric'] == true,
+    autoBackup: j['autoBackup'] != false,
+    lastBackup: j['lastBackup'] == null ? null : _date(j['lastBackup']),
+    lockOnResume: j['lockOnResume'] != false,
   );
 }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../services/auth_service.dart';
 import '../store.dart';
 import '../widgets/brand.dart';
 
@@ -15,6 +16,18 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   String _entered = '';
   bool _error = false;
+  bool _bio = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _bio = context.read<AppStore>().settings.biometric;
+    if (_bio) WidgetsBinding.instance.addPostFrameCallback((_) => _biometric());
+  }
+
+  Future<void> _biometric() async {
+    if (await AuthService.authenticate()) widget.onUnlocked();
+  }
 
   void _tap(String d) {
     if (_entered.length >= 4) return;
@@ -61,7 +74,7 @@ class _LockScreenState extends State<LockScreen> {
               const InkTitle('NotePads Pro', size: 30),
               const SizedBox(height: 6),
               Text(
-                _error ? 'Wrong PIN, try again' : 'Enter your PIN',
+                _error ? 'Wrong PIN, try again' : (_bio ? 'Use fingerprint or enter PIN' : 'Enter your PIN'),
                 style: TextStyle(color: _error ? cs.error : cs.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
@@ -90,7 +103,7 @@ class _LockScreenState extends State<LockScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(width: 88),
+                  if (_bio) key('', icon: Icons.fingerprint_rounded, onTap: _biometric) else const SizedBox(width: 88),
                   key('0'),
                   key(
                     '',

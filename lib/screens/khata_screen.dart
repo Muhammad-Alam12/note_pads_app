@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../services/export_service.dart';
 import '../services/pdf_service.dart';
+import '../services/reminder_service.dart';
 import '../store.dart';
 import '../utils/format.dart';
 import '../widgets/brand.dart';
@@ -174,7 +175,19 @@ class _KhataBodyState extends State<KhataBody> {
                   child: ListTile(
                     leading: CircleAvatar(child: Text(p.name.isEmpty ? '?' : p.name[0].toUpperCase())),
                     title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(last.isEmpty ? 'No entries yet' : relative(last.first.date)),
+                    subtitle: Builder(
+                      builder: (_) {
+                        final d = p.dueDate;
+                        if (d != null && bal != 0) {
+                          final late = DateTime.now().difference(DateTime(d.year, d.month, d.day)).inDays;
+                          return Text(
+                            late > 0 ? 'Overdue $late d · due ${shortDate(d)}' : 'Due ${shortDate(d)}',
+                            style: TextStyle(color: late >= 0 ? cs.error : null, fontWeight: FontWeight.w600),
+                          );
+                        }
+                        return Text(last.isEmpty ? 'No entries yet' : relative(last.first.date));
+                      },
+                    ),
                     trailing: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -318,6 +331,24 @@ class PartyScreen extends StatelessWidget {
     );
   }
 
+  /// "Previous balance + this bill = total payable" message for one entry.
+  String _bill(KhataEntry e, double runningAfter, String cur) {
+    final before = runningAfter - e.signed;
+    String side(double v) => v >= 0 ? money(v, cur) : '- ${money(-v, cur)}';
+    return [
+      '*${party.name}* · ${shortDate(e.date)}',
+      if (e.note.isNotEmpty) e.note,
+      '',
+      'Previous balance: ${side(before)}',
+      '${e.gave ? 'This bill' : 'Payment received'}: ${e.gave ? '+' : '-'} ${money(e.amount, cur)}',
+      '———',
+      runningAfter >= 0
+          ? 'Total payable: ${money(runningAfter, cur)}'
+          : 'Advance with us: ${money(-runningAfter, cur)}',
+      if (party.dueDate != null && runningAfter > 0) 'Due by ${shortDate(party.dueDate!)}',
+    ].join('\n');
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<AppStore>();
@@ -332,8 +363,10 @@ class PartyScreen extends StatelessWidget {
       acc += e.signed;
       running[e.id] = acc;
     }
+    final due = party.dueDate;
+    final overdueDays = due == null ? 0 : DateTime.now().difference(DateTime(due.year, due.month, due.day)).inDays;
     final reminder = bal > 0
-        ? 'Assalam-o-Alaikum ${party.name}, a friendly reminder that ${money(bal, cur)} is due as of ${shortDate(DateTime.now())}. Thank you!'
+        ? 'Assalam-o-Alaikum ${party.name}, a friendly reminder that ${money(bal, cur)} is due${due == null ? ' as of ${shortDate(DateTime.now())}' : ' on ${shortDate(due)}'}. Thank you!'
         : 'Hi ${party.name}, your account balance is ${money(bal.abs(), cur)} as of ${shortDate(DateTime.now())}.';
     return Scaffold(
       appBar: AppBar(
@@ -377,6 +410,31 @@ class PartyScreen extends StatelessWidget {
                 final ph = await promptText(context, 'Phone', initial: party.phone, keyboard: TextInputType.phone);
                 if (ph != null) party.phone = ph.trim();
                 store.changed();
+              } else if (v == 'due') {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: party.dueDate ?? DateTime.now().add(const Duration(days: 7)),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2100),
+                  helpText: 'Payment due on',
+                );
+                if (d == null) return;
+                party.dueDate = d;
+                store.changed();
+                final at = DateTime(d.year, d.month, d.day, 10);
+                if (at.isAfter(DateTime.now())) {
+                  await ReminderService.schedule(
+                    'due_${party.id}',
+                    'Khata payment due: ${party.name}',
+                    '${money(store.balanceFor(party.id).abs(), cur)} is due today',
+                    at,
+                  );
+                }
+                if (context.mounted) toast(context, 'Due date set. You\'ll get a reminder at 10 AM that day');
+              } else if (v == 'cleardue') {
+                party.dueDate = null;
+                ReminderService.cancel('due_${party.id}');
+                store.changed();
               } else if (v == 'delete') {
                 if (await confirm(context, 'Delete ${party.name}?', 'All of their entries will be deleted.')) {
                   store.deleteParty(party);
@@ -384,9 +442,11 @@ class PartyScreen extends StatelessWidget {
                 }
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Edit details')),
-              PopupMenuItem(value: 'delete', child: Text('Delete party')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'due', child: Text(party.dueDate == null ? 'Set due date' : 'Change due date')),
+              if (party.dueDate != null) const PopupMenuItem(value: 'cleardue', child: Text('Clear due date')),
+              const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+              const PopupMenuItem(value: 'delete', child: Text('Delete party')),
             ],
           ),
         ],
@@ -411,6 +471,19 @@ class PartyScreen extends StatelessWidget {
                               : 'Settled up',
                           style: TextStyle(color: cs.onSurfaceVariant),
                         ),
+                        if (due != null && bal != 0)
+                          Text(
+                            overdueDays > 0
+                                ? 'Overdue by $overdueDays day${overdueDays == 1 ? '' : 's'}'
+                                : overdueDays == 0
+                                ? 'Due today'
+                                : 'Due ${shortDate(due)}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: overdueDays >= 0 ? cs.error : cs.onSurfaceVariant,
+                            ),
+                          ),
                         Text(
                           money(bal.abs(), cur),
                           style: TextStyle(
@@ -466,7 +539,7 @@ class PartyScreen extends StatelessWidget {
                 ? const EmptyState(
                     icon: Icons.receipt_long,
                     title: 'No entries yet',
-                    subtitle: 'Use the buttons below to record money.',
+                    subtitle: 'Use the buttons below to record money. Long-press an entry to share it as a bill.',
                   )
                 : ListView.separated(
                     itemCount: entries.length,
@@ -476,6 +549,7 @@ class PartyScreen extends StatelessWidget {
                       final r = running[e.id] ?? 0;
                       return InkWell(
                         onTap: () => _entry(context, e.gave, existing: e),
+                        onLongPress: () => ExportService.shareText(_bill(e, r, cur)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                           child: Row(
