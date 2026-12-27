@@ -5,6 +5,7 @@ import '../store.dart';
 import '../utils/format.dart';
 import '../utils/markdown.dart';
 import '../utils/templates.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'doc_editor.dart';
 import 'nav.dart';
@@ -152,7 +153,10 @@ class _DocsScreenState extends State<DocsScreen> {
                     itemCount: docs.length,
                     itemBuilder: (_, i) {
                       final d = docs[i];
-                      return Card(
+                      return PaperCard(
+                        spine: const Color(0xFF3A7FA0),
+                        padding: EdgeInsets.zero,
+                        margin: const EdgeInsets.symmetric(vertical: 5),
                         child: ListTile(
                           contentPadding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
                           leading: Container(

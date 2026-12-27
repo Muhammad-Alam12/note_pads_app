@@ -3,19 +3,19 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 const chartPalette = <Color>[
-  Color(0xFF4F46E5),
-  Color(0xFFF59E0B),
-  Color(0xFF10B981),
-  Color(0xFFEF4444),
-  Color(0xFF0EA5E9),
-  Color(0xFFEC4899),
-  Color(0xFF8B5CF6),
-  Color(0xFF14B8A6),
-  Color(0xFF84CC16),
-  Color(0xFFF97316),
-  Color(0xFF64748B),
-  Color(0xFFA855F7),
-  Color(0xFF22C55E),
+  Color(0xFF1F2B4D),
+  Color(0xFFE9A23B),
+  Color(0xFFC4553B),
+  Color(0xFF3E8E5E),
+  Color(0xFF3A7FA0),
+  Color(0xFFB0558F),
+  Color(0xFF5B5BA8),
+  Color(0xFFD97A3A),
+  Color(0xFF7A9A3C),
+  Color(0xFF8E8064),
+  Color(0xFF2F6F6A),
+  Color(0xFFA2624A),
+  Color(0xFF6C7A99),
 ];
 
 /// Donut chart of values.

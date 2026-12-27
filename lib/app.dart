@@ -4,41 +4,109 @@ import 'package:provider/provider.dart';
 import 'screens/home_shell.dart';
 import 'screens/lock_screen.dart';
 import 'store.dart';
+import 'widgets/brand.dart';
 
 class NotePadsApp extends StatelessWidget {
   const NotePadsApp({super.key});
 
   ThemeData _theme(Color seed, Brightness b) {
-    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: b);
-    final base = ThemeData(colorScheme: scheme, useMaterial3: true);
-    return ThemeData(
-      colorScheme: scheme,
-      useMaterial3: true,
+    final dark = b == Brightness.dark;
+    // Qalam palette: the accent seed tints the scheme, paper and ink stay ours.
+    final isDefault = seed.toARGB32() == 0xFF4F46E5 || seed.toARGB32() == Qalam.ink.toARGB32();
+    final primary = isDefault ? (dark ? const Color(0xFFB9C6F2) : Qalam.ink) : seed;
+    var scheme = ColorScheme.fromSeed(seedColor: isDefault ? Qalam.ink : seed, brightness: b).copyWith(
+      primary: primary,
+      onPrimary: dark && isDefault ? Qalam.night : Colors.white,
+      secondary: Qalam.saffron,
+      onSecondary: Qalam.ink,
+      tertiary: Qalam.clay,
+      surface: dark ? Qalam.night : Qalam.paper,
+      onSurface: dark ? const Color(0xFFF1E9DA) : const Color(0xFF1B2238),
+      onSurfaceVariant: dark ? const Color(0xFFB7B0A2) : const Color(0xFF6B6459),
+      surfaceContainerLowest: dark ? const Color(0xFF0D1222) : Colors.white,
+      surfaceContainerLow: dark ? const Color(0xFF151C30) : const Color(0xFFF6F0E2),
+      surfaceContainer: dark ? Qalam.nightCard : const Color(0xFFF2EBDB),
+      surfaceContainerHigh: dark ? const Color(0xFF212A42) : const Color(0xFFEDE4D1),
+      surfaceContainerHighest: dark ? const Color(0xFF29334E) : const Color(0xFFE7DDC7),
+      outlineVariant: dark ? Qalam.nightRule : Qalam.rule,
+      primaryContainer: dark ? const Color(0xFF26325A) : const Color(0xFFE3E7F5),
+      onPrimaryContainer: dark ? const Color(0xFFDDE3FA) : Qalam.ink,
+    );
+    final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: Qalam.sans);
+    final text = base.textTheme.copyWith(
+      headlineLarge: base.textTheme.headlineLarge?.copyWith(fontFamily: Qalam.serif),
+      headlineMedium: base.textTheme.headlineMedium?.copyWith(fontFamily: Qalam.serif),
+      headlineSmall: base.textTheme.headlineSmall?.copyWith(fontFamily: Qalam.serif, fontWeight: FontWeight.w400),
+      titleLarge: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+    );
+    return base.copyWith(
+      textTheme: text,
+      scaffoldBackgroundColor: scheme.surface,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: base.textTheme.titleLarge?.copyWith(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: scheme.onSurface,
-        ),
+        scrolledUnderElevation: 0,
+        titleTextStyle: TextStyle(fontFamily: Qalam.serif, fontSize: 26, color: scheme.onSurface),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
+        color: dark ? Qalam.nightCard : Qalam.paperCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        fillColor: dark ? Qalam.nightCard : Qalam.paperCard,
       ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      chipTheme: base.chipTheme.copyWith(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        side: BorderSide(color: scheme.outlineVariant),
+        backgroundColor: dark ? Qalam.nightCard : Qalam.paperCard,
+        selectedColor: Qalam.saffron.withValues(alpha: 0.28),
+        labelStyle: TextStyle(fontFamily: Qalam.sans, fontWeight: FontWeight.w600, color: scheme.onSurface),
       ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: Qalam.saffron,
+        foregroundColor: Qalam.ink,
+        elevation: 2,
+        shape: StadiumBorder(),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontFamily: Qalam.sans, fontWeight: FontWeight.w800),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: dark ? Qalam.nightCard : Qalam.paper,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: dark ? Qalam.nightCard : Qalam.paper,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: TextStyle(fontFamily: Qalam.serif, fontSize: 24, color: scheme.onSurface),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: Qalam.ink,
+        contentTextStyle: const TextStyle(fontFamily: Qalam.sans, color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      tabBarTheme: TabBarThemeData(
+        indicatorColor: Qalam.saffron,
+        labelColor: scheme.onSurface,
+        labelStyle: const TextStyle(fontFamily: Qalam.sans, fontWeight: FontWeight.w800),
+        dividerColor: scheme.outlineVariant,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: Qalam.saffron),
+      sliderTheme: const SliderThemeData(activeTrackColor: Qalam.saffron, thumbColor: Qalam.saffron),
     );
   }
 

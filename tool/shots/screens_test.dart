@@ -12,6 +12,7 @@ import 'package:note_pads_app/screens/note_editor.dart';
 import 'package:note_pads_app/screens/sheet_editor.dart';
 import 'package:note_pads_app/store.dart';
 import 'package:note_pads_app/utils/templates.dart';
+import 'package:note_pads_app/widgets/brand.dart';
 import 'package:provider/provider.dart';
 
 Future<void> _font(String family, List<String> files) async {
@@ -179,6 +180,15 @@ void main() {
       '$dir/Roboto-Black.ttf',
     ]);
     await _font('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
+    const a = 'assets/fonts';
+    await _font('Manrope', [
+      '$a/Manrope-Regular.ttf',
+      '$a/Manrope-Medium.ttf',
+      '$a/Manrope-SemiBold.ttf',
+      '$a/Manrope-Bold.ttf',
+      '$a/Manrope-ExtraBold.ttf',
+    ]);
+    await _font('DMSerifDisplay', ['$a/DMSerifDisplay-Regular.ttf']);
   });
 
   Future<AppStore> boot(WidgetTester t) async {
@@ -207,7 +217,7 @@ void main() {
   });
   testWidgets('2 notes', (t) async {
     await boot(t);
-    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Notes')));
+    await t.tap(find.descendant(of: find.byType(QalamNavBar), matching: find.text('Notes')));
     await shot(t, '2_notes');
   });
   testWidgets('3 note editor', (t) async {
@@ -227,13 +237,25 @@ void main() {
   });
   testWidgets('6 money', (t) async {
     await boot(t);
-    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Money')));
+    await t.tap(find.descendant(of: find.byType(QalamNavBar), matching: find.text('Money')));
     await shot(t, '6_expenses');
   });
   testWidgets('7 khata', (t) async {
     final s = await boot(t);
     await open(t, PartyScreen(party: s.parties.first));
     await shot(t, '7_khata');
+  });
+  testWidgets('9 create sheet', (t) async {
+    await boot(t);
+    await t.tap(find.bySemanticsLabel('Create'));
+    await shot(t, '9_create');
+  });
+  testWidgets('10 dark', (t) async {
+    final s = await boot(t);
+    s.settings.themeMode = 'dark';
+    s.changed();
+    await shot(t, '10_dark');
+    await t.pump(const Duration(seconds: 1));
   });
   testWidgets('8 habits', (t) async {
     await boot(t);

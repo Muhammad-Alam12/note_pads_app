@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:note_pads_app/app.dart';
 import 'package:note_pads_app/store.dart';
+import 'package:note_pads_app/widgets/brand.dart';
 import 'package:provider/provider.dart';
 
 Future<AppStore> _pump(WidgetTester tester) async {
@@ -18,12 +19,13 @@ Future<AppStore> _pump(WidgetTester tester) async {
 void main() {
   testWidgets('dashboard and tabs render', (tester) async {
     await _pump(tester);
-    expect(find.text('NotePads Pro'), findsOneWidget);
-    expect(find.text('Quick create'), findsOneWidget);
-    for (final tab in ['Notes', 'Docs', 'Money', 'Settings']) {
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+    expect(find.text('Your desk'), findsOneWidget);
+    for (final tab in ['Notes', 'Docs', 'Money', 'Home']) {
+      await tester.tap(find.descendant(of: find.byType(QalamNavBar), matching: find.text(tab)));
       await tester.pumpAndSettle();
     }
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Back up everything'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('Back up everything'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
@@ -56,7 +58,7 @@ void main() {
       await tester.pump();
     }
     await tester.pumpAndSettle();
-    expect(find.text('Quick create'), findsOneWidget);
+    expect(find.text('Your desk'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 }

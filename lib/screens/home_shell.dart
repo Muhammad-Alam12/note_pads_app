@@ -1,10 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import '../models.dart';
+import '../store.dart';
+import '../widgets/brand.dart';
 import 'dashboard_screen.dart';
 import 'docs_screen.dart';
+import 'expenses_screen.dart';
+import 'habits_screen.dart';
+import 'khata_screen.dart';
 import 'money_screen.dart';
+import 'nav.dart';
 import 'notes_screen.dart';
-import 'settings_screen.dart';
+import 'sheet_editor.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -18,46 +26,91 @@ class HomeShellState extends State<HomeShell> {
 
   void go(int i) => setState(() => index = i);
 
+  void _create() {
+    final store = context.read<AppStore>();
+    final items = <(IconData, String, Color, VoidCallback)>[
+      (Icons.edit_note_rounded, 'Note', Qalam.ink, () => newNote(context, NoteType.text)),
+      (Icons.checklist_rounded, 'Checklist', Qalam.leaf, () => newNote(context, NoteType.checklist)),
+      (Icons.mic_rounded, 'Voice', Qalam.clay, () => newNote(context, NoteType.voice)),
+      (Icons.gesture_rounded, 'Sketch', const Color(0xFFB0558F), () => newNote(context, NoteType.sketch)),
+      (Icons.article_rounded, 'Document', const Color(0xFF3A7FA0), () => showTemplatePicker(context)),
+      (
+        Icons.grid_on_rounded,
+        'Sheet',
+        const Color(0xFF2F6F6A),
+        () => push(context, SheetEditor(sheet: store.createSheet())),
+      ),
+      (Icons.receipt_long_rounded, 'Expense', Qalam.saffron, () => showExpenseForm(context)),
+      (Icons.menu_book_rounded, 'Khata', const Color(0xFF5B5BA8), () => push(context, const KhataScreen())),
+      (Icons.track_changes_rounded, 'Habit', const Color(0xFF7A9A3C), () => push(context, const HabitsScreen())),
+    ];
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const InkTitle('Create', size: 26),
+              const SizedBox(height: 16),
+              GridView.count(
+                shrinkWrap: true,
+                crossAxisCount: 3,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.05,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  for (final it in items)
+                    PaperCard(
+                      margin: EdgeInsets.zero,
+                      padding: const EdgeInsets.all(10),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        it.$4();
+                      },
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: it.$3.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(it.$1, color: it.$3, size: 26),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(it.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      DashboardScreen(onOpenTab: go),
-      const NotesScreen(),
-      const DocsScreen(),
-      const MoneyScreen(),
-      const SettingsScreen(),
-    ];
+    final pages = [DashboardScreen(onOpenTab: go), const NotesScreen(), const DocsScreen(), const MoneyScreen()];
     return Scaffold(
       body: IndexedStack(index: index, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: go,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.sticky_note_2_outlined),
-            selectedIcon: Icon(Icons.sticky_note_2),
-            label: 'Notes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.description_outlined),
-            selectedIcon: Icon(Icons.description),
-            label: 'Docs',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
-            label: 'Money',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
+      bottomNavigationBar: QalamNavBar(
+        index: index,
+        onTap: go,
+        onCreate: _create,
+        items: const [
+          (Icons.home_outlined, Icons.home_rounded, 'Home'),
+          (Icons.sticky_note_2_outlined, Icons.sticky_note_2_rounded, 'Notes'),
+          (Icons.description_outlined, Icons.description_rounded, 'Docs'),
+          (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded, 'Money'),
         ],
       ),
     );

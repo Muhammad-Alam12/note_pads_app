@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models.dart';
 import '../store.dart';
 import '../utils/format.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import '../widgets/markdown_view.dart';
 import 'dashboard_screen.dart' show noteTypeIcon;
@@ -476,84 +477,79 @@ class NoteCard extends StatelessWidget {
           );
       }
     }
-    return Card(
-      color: bg,
-      margin: const EdgeInsets.all(4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!n.locked && n.images.isNotEmpty && File(n.images.first).existsSync())
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.file(
-                      File(n.images.first),
-                      height: compact ? 110 : 80,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
+    return PaperCard(
+      tint: bg,
+      spine: noteSpines[n.color.clamp(0, noteSpines.length - 1)],
+      ruled: n.type == NoteType.text && !n.locked,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!n.locked && n.images.isNotEmpty && File(n.images.first).existsSync())
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.file(
+                  File(n.images.first),
+                  height: compact ? 110 : 80,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
                 ),
-              Row(
-                children: [
-                  if (n.pinned)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Icon(Icons.push_pin, size: 14, color: cs.primary),
-                    ),
-                  if (n.favorite)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 4),
-                      child: Icon(Icons.star, size: 14, color: Colors.amber),
-                    ),
-                  Expanded(
-                    child: Text(
-                      n.title.isEmpty ? 'Untitled' : n.title,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
               ),
-              const SizedBox(height: 6),
-              preview,
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(relative(n.updated), style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-                  if (n.reminder != null)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.alarm, size: 12, color: cs.onSurfaceVariant),
-                        Text(' ${relative(n.reminder!)}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
-                      ],
-                    ),
-                  for (final l in n.labels.take(2))
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: cs.onSurface.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(l, style: const TextStyle(fontSize: 11)),
-                    ),
-                ],
+            ),
+          Row(
+            children: [
+              if (n.pinned)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(Icons.push_pin, size: 14, color: cs.primary),
+                ),
+              if (n.favorite)
+                const Padding(
+                  padding: EdgeInsets.only(right: 4),
+                  child: Icon(Icons.star, size: 14, color: Colors.amber),
+                ),
+              Expanded(
+                child: Text(
+                  n.title.isEmpty ? 'Untitled' : n.title,
+                  style: const TextStyle(fontFamily: Qalam.serif, fontSize: 19, height: 1.15),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 6),
+          preview,
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(relative(n.updated), style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+              if (n.reminder != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.alarm, size: 12, color: cs.onSurfaceVariant),
+                    Text(' ${relative(n.reminder!)}', style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              for (final l in n.labels.take(2))
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: cs.onSurface.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(l, style: const TextStyle(fontSize: 11)),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

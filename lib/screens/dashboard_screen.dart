@@ -1,19 +1,22 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../store.dart';
 import '../utils/format.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import 'doc_editor.dart';
+import 'expenses_screen.dart';
 import 'habits_screen.dart';
+import 'khata_screen.dart';
 import 'nav.dart';
 import 'notes_screen.dart';
 import 'search_screen.dart';
-import 'sheets_screen.dart';
-import 'doc_editor.dart';
+import 'settings_screen.dart';
 import 'sheet_editor.dart';
-import 'khata_screen.dart';
-import 'expenses_screen.dart';
+import 'sheets_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, required this.onOpenTab});
@@ -21,6 +24,7 @@ class DashboardScreen extends StatelessWidget {
 
   String _greeting() {
     final h = DateTime.now().hour;
+    if (h < 5) return 'Late night';
     if (h < 12) return 'Good morning';
     if (h < 17) return 'Good afternoon';
     return 'Good evening';
@@ -37,73 +41,78 @@ class DashboardScreen extends StatelessWidget {
     final income = store.totalIncome(month);
     final upcoming = notes.where((n) => n.reminder != null && n.reminder!.isAfter(DateTime.now())).toList()
       ..sort((a, b) => a.reminder!.compareTo(b.reminder!));
-    final recent = store.queryNotes(sort: 'updated').take(6).toList();
+    final recent = store.queryNotes(sort: 'updated').take(4).toList();
 
-    final quick = [
-      (Icons.edit_note, 'Note', () => newNote(context, NoteType.text)),
-      (Icons.checklist, 'List', () => newNote(context, NoteType.checklist)),
-      (Icons.mic, 'Voice', () => newNote(context, NoteType.voice)),
-      (Icons.draw, 'Sketch', () => newNote(context, NoteType.sketch)),
-      (Icons.description, 'Doc', () => push(context, DocEditor(doc: store.createDoc()))),
-      (Icons.grid_on, 'Sheet', () => push(context, SheetEditor(sheet: store.createSheet()))),
+    final quick = <(IconData, String, Color, VoidCallback)>[
+      (Icons.edit_note_rounded, 'Note', Qalam.ink, () => newNote(context, NoteType.text)),
+      (Icons.checklist_rounded, 'List', Qalam.leaf, () => newNote(context, NoteType.checklist)),
+      (Icons.mic_rounded, 'Voice', Qalam.clay, () => newNote(context, NoteType.voice)),
+      (Icons.gesture_rounded, 'Sketch', const Color(0xFFB0558F), () => newNote(context, NoteType.sketch)),
+      (Icons.article_rounded, 'Doc', const Color(0xFF3A7FA0), () => push(context, DocEditor(doc: store.createDoc()))),
+      (
+        Icons.grid_on_rounded,
+        'Sheet',
+        const Color(0xFF2F6F6A),
+        () => push(context, SheetEditor(sheet: store.createSheet())),
+      ),
     ];
 
-    final modules = [
+    final modules = <(IconData, String, String, Color, VoidCallback)>[
       (
-        Icons.sticky_note_2,
+        Icons.sticky_note_2_rounded,
         'Notes',
-        '${notes.where((n) => n.type == NoteType.text).length}',
-        const Color(0xFF4F46E5),
+        '${notes.where((n) => n.type == NoteType.text).length} pages',
+        Qalam.ink,
         () => onOpenTab(1),
       ),
       (
-        Icons.checklist_rtl,
+        Icons.checklist_rtl_rounded,
         'Checklists',
-        '${notes.where((n) => n.type == NoteType.checklist).length}',
-        const Color(0xFF10B981),
+        '${notes.where((n) => n.type == NoteType.checklist).length} lists',
+        Qalam.leaf,
         () => push(context, const NotesScreen(fixedType: NoteType.checklist)),
       ),
       (
-        Icons.graphic_eq,
-        'Voice notes',
-        '${notes.where((n) => n.type == NoteType.voice).length}',
-        const Color(0xFFEF4444),
+        Icons.graphic_eq_rounded,
+        'Voice',
+        '${notes.where((n) => n.type == NoteType.voice).length} memos',
+        Qalam.clay,
         () => push(context, const NotesScreen(fixedType: NoteType.voice)),
       ),
       (
-        Icons.brush,
+        Icons.gesture_rounded,
         'Sketches',
-        '${notes.where((n) => n.type == NoteType.sketch).length}',
-        const Color(0xFFEC4899),
+        '${notes.where((n) => n.type == NoteType.sketch).length} drawings',
+        const Color(0xFFB0558F),
         () => push(context, const NotesScreen(fixedType: NoteType.sketch)),
       ),
-      (Icons.description, 'Documents', '${store.docs.length}', const Color(0xFF0EA5E9), () => onOpenTab(2)),
+      (Icons.article_rounded, 'Documents', '${store.docs.length} docs', const Color(0xFF3A7FA0), () => onOpenTab(2)),
       (
-        Icons.table_chart,
+        Icons.table_chart_rounded,
         'Sheets',
-        '${store.sheets.length}',
-        const Color(0xFF16A34A),
+        '${store.sheets.length} sheets',
+        const Color(0xFF2F6F6A),
         () => push(context, const SheetsScreen()),
       ),
       (
-        Icons.receipt_long,
+        Icons.receipt_long_rounded,
         'Expenses',
         money(spent, s.currency),
-        const Color(0xFFF59E0B),
+        Qalam.saffron,
         () => push(context, const ExpensesScreen()),
       ),
       (
-        Icons.menu_book,
+        Icons.menu_book_rounded,
         'Khata',
         '${store.parties.length} parties',
-        const Color(0xFF8B5CF6),
+        const Color(0xFF5B5BA8),
         () => push(context, const KhataScreen()),
       ),
       (
-        Icons.track_changes,
+        Icons.track_changes_rounded,
         'Habits',
-        '${store.habits.length}',
-        const Color(0xFF14B8A6),
+        '${store.habits.length} goals',
+        const Color(0xFF7A9A3C),
         () => push(context, const HabitsScreen()),
       ),
     ];
@@ -112,98 +121,36 @@ class DashboardScreen extends StatelessWidget {
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
+            // ---------- Header ----------
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${_greeting()}${s.userName.isEmpty ? '' : ', ${s.userName}'}',
-                            style: TextStyle(color: cs.onSurfaceVariant),
+                            DateFormat('EEEE · d MMMM').format(DateTime.now()).toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              letterSpacing: 1.6,
+                              fontWeight: FontWeight.w800,
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
-                          Text(
-                            'NotePads Pro',
-                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-                          ),
+                          const SizedBox(height: 6),
+                          InkTitle('${_greeting()}${s.userName.isEmpty ? '' : ',\n${s.userName}'}', size: 32),
                         ],
                       ),
                     ),
-                    IconButton.filledTonal(
-                      onPressed: () => push(context, const SearchScreen()),
-                      icon: const Icon(Icons.search),
+                    IconButton(
+                      tooltip: 'Settings',
+                      onPressed: () => push(context, const SettingsScreen()),
+                      icon: const Icon(Icons.tune_rounded),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(28),
-                  onTap: () => push(context, const SearchScreen()),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.search, color: cs.onSurfaceVariant),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Search notes, docs, sheets, khata…',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: cs.onSurfaceVariant),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SectionTitle('Quick create')),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 92,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final q in quick)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: q.$3,
-                          child: Container(
-                            width: 76,
-                            decoration: BoxDecoration(
-                              color: cs.primaryContainer.withValues(alpha: 0.55),
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(q.$1, color: cs.onPrimaryContainer, size: 28),
-                                const SizedBox(height: 6),
-                                Text(
-                                  q.$2,
-                                  style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -211,57 +158,26 @@ class DashboardScreen extends StatelessWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Card(
-                  color: cs.primary,
+                child: Material(
+                  color: Qalam.card(context),
+                  shape: StadiumBorder(side: BorderSide(color: cs.outlineVariant)),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => onOpenTab(3),
+                    customBorder: const StadiumBorder(),
+                    onTap: () => push(context, const SearchScreen()),
                     child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                      child: Row(
                         children: [
-                          Text(
-                            'This month · ${monthLabel(DateTime.now())}',
-                            style: TextStyle(color: cs.onPrimary.withValues(alpha: 0.85)),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            money(income - spent, s.currency),
-                            style: TextStyle(color: cs.onPrimary, fontSize: 28, fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              _pill(context, Icons.south_west, 'In ${money(income, s.currency)}'),
-                              const SizedBox(width: 8),
-                              _pill(context, Icons.north_east, 'Out ${money(spent, s.currency)}'),
-                            ],
-                          ),
-                          if (s.monthlyBudget > 0) ...[
-                            const SizedBox(height: 12),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: LinearProgressIndicator(
-                                value: (spent / s.monthlyBudget).clamp(0, 1).toDouble(),
-                                minHeight: 8,
-                                backgroundColor: cs.onPrimary.withValues(alpha: 0.25),
-                                color: spent > s.monthlyBudget ? Colors.orangeAccent : cs.onPrimary,
-                              ),
+                          const Icon(Icons.search_rounded, color: Qalam.saffron),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Find anything you wrote…',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Budget ${money(s.monthlyBudget, s.currency)} · ${(spent / s.monthlyBudget * 100).toStringAsFixed(0)}% used',
-                              style: TextStyle(color: cs.onPrimary.withValues(alpha: 0.85), fontSize: 12),
-                            ),
-                          ],
-                          if (store.parties.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              'Khata: to get ${money(store.totalToReceive, s.currency)} · to give ${money(store.totalToPay, s.currency)}',
-                              style: TextStyle(color: cs.onPrimary.withValues(alpha: 0.9), fontSize: 12),
-                            ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
@@ -269,50 +185,85 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SectionTitle('Everything')),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              sliver: SliverGrid.count(
-                crossAxisCount: 3,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 0.95,
-                children: [
-                  for (final m in modules)
-                    Card(
-                      margin: EdgeInsets.zero,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: m.$5,
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
+            // ---------- Quick create ----------
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 18, 12, 0),
+                child: Row(
+                  children: [
+                    for (final q in quick)
+                      Expanded(
+                        child: InkResponse(
+                          onTap: q.$4,
+                          radius: 34,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
-                                  color: m.$4.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: q.$3.withValues(alpha: Qalam.dark(context) ? 0.3 : 0.12),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: q.$3.withValues(alpha: 0.25)),
                                 ),
-                                child: Icon(m.$1, color: m.$4),
+                                child: Icon(q.$1, color: Qalam.dark(context) ? Colors.white : q.$3),
                               ),
-                              const Spacer(),
-                              Text(
-                                m.$2,
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                m.$3,
-                                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              const SizedBox(height: 6),
+                              Text(q.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                             ],
                           ),
                         ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            // ---------- Money ledger card ----------
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                child: _LedgerCard(
+                  income: income,
+                  spent: spent,
+                  budget: s.monthlyBudget,
+                  currency: s.currency,
+                  toGet: store.totalToReceive,
+                  toGive: store.totalToPay,
+                  hasKhata: store.parties.isNotEmpty,
+                  onTap: () => onOpenTab(3),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SectionTitle('Your desk')),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              sliver: SliverGrid.count(
+                crossAxisCount: 3,
+                childAspectRatio: 0.98,
+                children: [
+                  for (final m in modules)
+                    PaperCard(
+                      spine: m.$4,
+                      padding: const EdgeInsets.fromLTRB(10, 12, 8, 10),
+                      onTap: m.$5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(m.$1, color: Qalam.dark(context) ? Colors.white70 : m.$4, size: 24),
+                          const Spacer(),
+                          Text(
+                            m.$2,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            m.$3,
+                            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -321,22 +272,26 @@ class DashboardScreen extends StatelessWidget {
             if (store.habits.isNotEmpty) ...[
               SliverToBoxAdapter(
                 child: SectionTitle(
-                  'Today\'s habits',
+                  "Today's habits",
                   trailing: TextButton(onPressed: () => push(context, const HabitsScreen()), child: const Text('All')),
                 ),
               ),
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
+                child: SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     children: [
                       for (final h in store.habits)
-                        FilterChip(
-                          selected: h.isDone(DateTime.now()),
-                          label: Text('${h.name} · ${h.streak()}🔥'),
-                          onSelected: (_) => store.toggleHabit(h, DateTime.now()),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            selected: h.isDone(DateTime.now()),
+                            showCheckmark: true,
+                            label: Text('${h.name} · ${h.streak()}d'),
+                            onSelected: (_) => store.toggleHabit(h, DateTime.now()),
+                          ),
                         ),
                     ],
                   ),
@@ -344,22 +299,35 @@ class DashboardScreen extends StatelessWidget {
               ),
             ],
             if (upcoming.isNotEmpty) ...[
-              const SliverToBoxAdapter(child: SectionTitle('Upcoming reminders')),
+              const SliverToBoxAdapter(child: SectionTitle('Coming up')),
               SliverList.list(
                 children: [
                   for (final n in upcoming.take(3))
-                    ListTile(
-                      leading: const Icon(Icons.alarm),
-                      title: Text(n.title.isEmpty ? 'Untitled' : n.title),
-                      subtitle: Text(dateTime(n.reminder!)),
+                    PaperCard(
+                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                       onTap: () => openNote(context, n),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.alarm_rounded, color: Qalam.saffron),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              n.title.isEmpty ? 'Untitled' : n.title,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(dateTime(n.reminder!), style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                        ],
+                      ),
                     ),
                 ],
               ),
             ],
             SliverToBoxAdapter(
               child: SectionTitle(
-                'Recent notes',
+                'Recently written',
                 trailing: TextButton(onPressed: () => onOpenTab(1), child: const Text('See all')),
               ),
             ),
@@ -368,28 +336,18 @@ class DashboardScreen extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: EmptyState(
-                    icon: Icons.note_add_outlined,
-                    title: 'No notes yet',
-                    subtitle: 'Tap Note above to write your first one.',
+                    icon: Icons.edit_note_rounded,
+                    title: 'A clean page',
+                    subtitle: 'Tap the saffron + to write your first note.',
                   ),
                 ),
               )
             else
-              SliverList.list(
-                children: [
-                  for (final n in recent)
-                    ListTile(
-                      leading: Icon(_typeIcon(n.type)),
-                      title: Text(n.title.isEmpty ? 'Untitled' : n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                        n.locked ? '🔒 Locked' : n.plainText.replaceAll('\n', ' '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Text(relative(n.updated), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-                      onTap: () => openNote(context, n),
-                    ),
-                ],
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                sliver: SliverList.list(
+                  children: [for (final n in recent) NoteCard(note: n, onTap: () => openNote(context, n))],
+                ),
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
@@ -397,29 +355,134 @@ class DashboardScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _pill(BuildContext context, IconData icon, String text) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: cs.onPrimary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: cs.onPrimary),
-          const SizedBox(width: 4),
-          Text(text, style: TextStyle(color: cs.onPrimary, fontSize: 12)),
-        ],
+/// Ink-blue "ledger page" with ruled lines and a saffron margin.
+class _LedgerCard extends StatelessWidget {
+  const _LedgerCard({
+    required this.income,
+    required this.spent,
+    required this.budget,
+    required this.currency,
+    required this.toGet,
+    required this.toGive,
+    required this.hasKhata,
+    required this.onTap,
+  });
+  final double income, spent, budget, toGet, toGive;
+  final String currency;
+  final bool hasKhata;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const fg = Colors.white;
+    final dim = Colors.white.withValues(alpha: 0.7);
+    return Material(
+      color: Qalam.ink,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: CustomPaint(
+          painter: _LedgerLines(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(30, 18, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'LEDGER · ${monthLabel(DateTime.now()).toUpperCase()}',
+                      style: TextStyle(color: dim, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800),
+                    ),
+                    const Spacer(),
+                    Icon(Icons.arrow_outward_rounded, color: dim, size: 18),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  money(income - spent, currency),
+                  style: const TextStyle(fontFamily: Qalam.serif, color: fg, fontSize: 34),
+                ),
+                Text('left this month', style: TextStyle(color: dim, fontSize: 12)),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _figure('Came in', money(income, currency), const Color(0xFF8FD6A8))),
+                    Expanded(child: _figure('Went out', money(spent, currency), const Color(0xFFF5A58F))),
+                  ],
+                ),
+                if (budget > 0) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: (spent / budget).clamp(0, 1).toDouble(),
+                      minHeight: 7,
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      color: spent > budget ? const Color(0xFFF5A58F) : Qalam.saffron,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${(spent / budget * 100).toStringAsFixed(0)}% of ${money(budget, currency)} budget',
+                    style: TextStyle(color: dim, fontSize: 11.5),
+                  ),
+                ],
+                if (hasKhata) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Khata  ·  to get ${money(toGet, currency)}  ·  to give ${money(toGive, currency)}',
+                    style: TextStyle(color: dim, fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
+
+  Widget _figure(String label, String value, Color color) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11)),
+      Text(
+        value,
+        style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 15),
+      ),
+    ],
+  );
 }
 
-IconData _typeIcon(NoteType t) => switch (t) {
-  NoteType.checklist => Icons.checklist,
-  NoteType.voice => Icons.mic,
-  NoteType.sketch => Icons.brush,
-  _ => Icons.notes,
-};
+class _LedgerLines extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = Colors.white.withValues(alpha: 0.05)
+      ..strokeWidth = 1;
+    for (var y = 26.0; y < size.height; y += 24) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), line);
+    }
+    canvas.drawLine(
+      const Offset(18, 0),
+      Offset(18, size.height),
+      Paint()
+        ..color = Qalam.saffron.withValues(alpha: 0.7)
+        ..strokeWidth = 2,
+    );
+  }
 
-IconData noteTypeIcon(NoteType t) => _typeIcon(t);
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+IconData noteTypeIcon(NoteType t) => switch (t) {
+  NoteType.checklist => Icons.checklist_rounded,
+  NoteType.voice => Icons.mic_rounded,
+  NoteType.sketch => Icons.gesture_rounded,
+  _ => Icons.notes_rounded,
+};

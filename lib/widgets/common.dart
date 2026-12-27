@@ -4,14 +4,27 @@ import 'package:flutter/services.dart';
 /// Note background colours (light, dark). Index 0 = default surface.
 const noteColors = <(Color, Color)>[
   (Colors.transparent, Colors.transparent),
-  (Color(0xFFFFF3B0), Color(0xFF5C5223)),
-  (Color(0xFFFFD6A5), Color(0xFF6B4A22)),
-  (Color(0xFFFFADAD), Color(0xFF6B2C2C)),
-  (Color(0xFFFDCFE8), Color(0xFF66304F)),
-  (Color(0xFFD7C7FF), Color(0xFF433366)),
-  (Color(0xFFBDE0FE), Color(0xFF26445E)),
-  (Color(0xFFCAFFBF), Color(0xFF2F5A2A)),
-  (Color(0xFFE6E6E6), Color(0xFF3F3F3F)),
+  (Color(0xFFFBEBC0), Color(0xFF4E4325)), // turmeric
+  (Color(0xFFF7D9C4), Color(0xFF55392B)), // apricot
+  (Color(0xFFF2C9C1), Color(0xFF552F2C)), // rose clay
+  (Color(0xFFEBD3E4), Color(0xFF4A3346)), // rosewater
+  (Color(0xFFD9D7F0), Color(0xFF34355A)), // lavender ink
+  (Color(0xFFCFE3EC), Color(0xFF26414D)), // monsoon
+  (Color(0xFFD6E6CF), Color(0xFF2E4632)), // mint leaf
+  (Color(0xFFE8E1D3), Color(0xFF3E3A33)), // khaki
+];
+
+/// Strong version of a note colour, used for the card spine.
+const noteSpines = <Color>[
+  Color(0xFF1F2B4D),
+  Color(0xFFD9A22B),
+  Color(0xFFE07B3C),
+  Color(0xFFC4553B),
+  Color(0xFFB0558F),
+  Color(0xFF5B5BA8),
+  Color(0xFF3A7FA0),
+  Color(0xFF4B8A55),
+  Color(0xFF8E8064),
 ];
 
 Color? noteColor(BuildContext context, int index) {
@@ -21,7 +34,7 @@ Color? noteColor(BuildContext context, int index) {
 }
 
 const accentChoices = <int>[
-  0xFF4F46E5,
+  0xFF1F2B4D,
   0xFF0EA5E9,
   0xFF10B981,
   0xFFF59E0B,

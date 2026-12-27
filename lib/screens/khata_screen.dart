@@ -7,6 +7,7 @@ import '../services/export_service.dart';
 import '../services/pdf_service.dart';
 import '../store.dart';
 import '../utils/format.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'nav.dart';
 
@@ -103,7 +104,7 @@ class _KhataBodyState extends State<KhataBody> {
                         Text('You will get', style: TextStyle(color: cs.onSurfaceVariant)),
                         Text(
                           money(store.totalToReceive, cur),
-                          style: const TextStyle(color: Colors.green, fontSize: 20, fontWeight: FontWeight.w800),
+                          style: const TextStyle(color: Qalam.leaf, fontSize: 20, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -162,7 +163,13 @@ class _KhataBodyState extends State<KhataBody> {
               builder: (_) {
                 final bal = store.balanceFor(p.id);
                 final last = store.entriesFor(p.id);
-                return Card(
+                return PaperCard(
+                  spine: bal > 0
+                      ? Qalam.leaf
+                      : bal < 0
+                      ? Qalam.clay
+                      : Qalam.rule,
+                  padding: EdgeInsets.zero,
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   child: ListTile(
                     leading: CircleAvatar(child: Text(p.name.isEmpty ? '?' : p.name[0].toUpperCase())),
@@ -177,7 +184,7 @@ class _KhataBodyState extends State<KhataBody> {
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: bal > 0
-                                ? Colors.green
+                                ? Qalam.leaf
                                 : bal < 0
                                 ? cs.error
                                 : null,
@@ -233,7 +240,7 @@ class PartyScreen extends StatelessWidget {
               Text(
                 gave ? 'You gave to ${party.name}' : 'You got from ${party.name}',
                 style: Theme.of(ctx).textTheme.titleMedium
-                    ?.copyWith(color: gave ? Theme.of(ctx).colorScheme.error : Colors.green),
+                    ?.copyWith(color: gave ? Theme.of(ctx).colorScheme.error : Qalam.leaf),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -276,9 +283,7 @@ class PartyScreen extends StatelessWidget {
                     ),
                   const Spacer(),
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: gave ? Theme.of(ctx).colorScheme.error : Colors.green,
-                    ),
+                    style: FilledButton.styleFrom(backgroundColor: gave ? Theme.of(ctx).colorScheme.error : Qalam.leaf),
                     onPressed: () {
                       final v = double.tryParse(amount.text) ?? 0;
                       if (v <= 0) return;
@@ -336,7 +341,7 @@ class PartyScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(party.name),
-            if (party.phone.isNotEmpty) Text(party.phone, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            if (party.phone.isNotEmpty) Text(party.phone, style: TextStyle(fontFamily: Qalam.sans, fontSize: 12, color: cs.onSurfaceVariant)),
           ],
         ),
         actions: [
@@ -408,7 +413,7 @@ class PartyScreen extends StatelessWidget {
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
                             color: bal > 0
-                                ? Colors.green
+                                ? Qalam.leaf
                                 : bal < 0
                                 ? cs.error
                                 : null,
@@ -446,7 +451,7 @@ class PartyScreen extends StatelessWidget {
                   child: Text(
                     'YOU GOT',
                     textAlign: TextAlign.end,
-                    style: TextStyle(fontSize: 12, color: Colors.green),
+                    style: TextStyle(fontSize: 12, color: Qalam.leaf),
                   ),
                 ),
               ],
@@ -498,7 +503,7 @@ class PartyScreen extends StatelessWidget {
                                 child: Text(
                                   e.gave ? '' : money(e.amount, cur),
                                   textAlign: TextAlign.end,
-                                  style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w700),
+                                  style: const TextStyle(color: Qalam.leaf, fontWeight: FontWeight.w700),
                                 ),
                               ),
                             ],
@@ -516,7 +521,7 @@ class PartyScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: cs.error, minimumSize: const Size(0, 52)),
+                      style: FilledButton.styleFrom(backgroundColor: Qalam.clay, minimumSize: const Size(0, 52)),
                       onPressed: () => _entry(context, true),
                       child: const Text('YOU GAVE'),
                     ),
@@ -524,7 +529,7 @@ class PartyScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Colors.green, minimumSize: const Size(0, 52)),
+                      style: FilledButton.styleFrom(backgroundColor: Qalam.leaf, minimumSize: const Size(0, 52)),
                       onPressed: () => _entry(context, false),
                       child: const Text('YOU GOT'),
                     ),

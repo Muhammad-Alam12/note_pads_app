@@ -8,6 +8,7 @@ import '../services/export_service.dart';
 import '../services/pdf_service.dart';
 import '../store.dart';
 import '../utils/format.dart';
+import '../widgets/brand.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 
@@ -137,7 +138,7 @@ class _ExpensesBodyState extends State<ExpensesBody> {
           ),
           Row(
             children: [
-              _stat(context, 'Income', money(income, cur), Colors.green),
+              _stat(context, 'Income', money(income, cur), Qalam.leaf),
               _stat(context, 'Spent', money(spent, cur), cs.error),
               _stat(context, 'Balance', money(income - spent, cur), cs.primary),
             ],
@@ -292,8 +293,8 @@ class _ExpensesBodyState extends State<ExpensesBody> {
                 },
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: (e.isIncome ? Colors.green : cs.error).withValues(alpha: 0.12),
-                    child: Icon(categoryIcon(e.category), color: e.isIncome ? Colors.green : cs.error),
+                    backgroundColor: (e.isIncome ? Qalam.leaf : cs.error).withValues(alpha: 0.12),
+                    child: Icon(categoryIcon(e.category), color: e.isIncome ? Qalam.leaf : cs.error),
                   ),
                   title: Text(e.category),
                   subtitle: Text(
@@ -303,7 +304,7 @@ class _ExpensesBodyState extends State<ExpensesBody> {
                   ),
                   trailing: Text(
                     money(e.signed, cur, sign: true),
-                    style: TextStyle(fontWeight: FontWeight.w700, color: e.isIncome ? Colors.green : cs.error),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: e.isIncome ? Qalam.leaf : cs.error),
                   ),
                   onTap: () => showExpenseForm(context, existing: e),
                 ),

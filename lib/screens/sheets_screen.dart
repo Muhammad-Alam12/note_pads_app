@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../store.dart';
 import '../utils/format.dart';
+import '../widgets/brand.dart';
 import '../widgets/common.dart';
 import 'nav.dart';
 import 'sheet_editor.dart';
@@ -110,7 +111,9 @@ class SheetsScreen extends StatelessWidget {
               itemBuilder: (_, i) {
                 final s = sheets[i];
                 final filled = s.cells.values.where((v) => v.trim().isNotEmpty).length;
-                return Card(
+                return PaperCard(
+                  spine: const Color(0xFF2F6F6A),
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     leading: const CircleAvatar(child: Icon(Icons.grid_on)),
                     title: Text(

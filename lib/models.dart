@@ -325,7 +325,7 @@ class Habit {
   Habit({
     required this.id,
     required this.name,
-    this.color = 0xFF4F46E5,
+    this.color = 0xFF1F2B4D,
     this.icon = 0,
     Set<String>? done,
     DateTime? created,
@@ -369,7 +369,7 @@ class Habit {
   factory Habit.fromJson(Map<String, dynamic> j) => Habit(
     id: j['id'] as String,
     name: j['name'] as String? ?? '',
-    color: j['color'] as int? ?? 0xFF4F46E5,
+    color: j['color'] as int? ?? 0xFF1F2B4D,
     icon: j['icon'] as int? ?? 0,
     done: Set<String>.from(j['done'] ?? const []),
     created: _date(j['created']),
@@ -379,7 +379,7 @@ class Habit {
 class AppSettings {
   AppSettings({
     this.themeMode = 'system',
-    this.seedColor = 0xFF4F46E5,
+    this.seedColor = 0xFF1F2B4D,
     this.pin = '',
     this.currency = 'Rs',
     this.gridView = true,
@@ -411,7 +411,7 @@ class AppSettings {
   };
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
     themeMode: j['themeMode'] as String? ?? 'system',
-    seedColor: j['seedColor'] as int? ?? 0xFF4F46E5,
+    seedColor: j['seedColor'] as int? ?? 0xFF1F2B4D,
     pin: j['pin'] as String? ?? '',
     currency: j['currency'] as String? ?? 'Rs',
     gridView: j['gridView'] != false,

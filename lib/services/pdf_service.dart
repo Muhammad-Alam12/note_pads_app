@@ -12,7 +12,7 @@ import '../utils/markdown.dart';
 
 /// Builds professional, printable PDFs for every kind of content.
 class PdfService {
-  static final _accent = PdfColor.fromInt(0xFF4F46E5);
+  static final _accent = PdfColor.fromInt(0xFF1F2B4D);
 
   static pw.TextStyle _span(MdSpan s, pw.TextStyle base) => base.copyWith(
     fontWeight: s.bold ? pw.FontWeight.bold : null,

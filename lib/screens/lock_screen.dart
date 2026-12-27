@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../store.dart';
+import '../widgets/brand.dart';
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key, required this.onUnlocked});
@@ -55,9 +56,9 @@ class _LockScreenState extends State<LockScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.lock_rounded, size: 56, color: cs.primary),
+              const Icon(Icons.lock_rounded, size: 56, color: Qalam.saffron),
               const SizedBox(height: 12),
-              Text('NotePads Pro', style: Theme.of(context).textTheme.headlineSmall),
+              const InkTitle('NotePads Pro', size: 30),
               const SizedBox(height: 6),
               Text(
                 _error ? 'Wrong PIN, try again' : 'Enter your PIN',
