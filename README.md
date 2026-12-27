@@ -4,6 +4,8 @@ An all-in-one, offline notepad for Android built with Flutter. Notes, voice memo
 sketches, Word-style documents, Excel-style sheets, an expense tracker, a digital
 khata (credit ledger) and a habit tracker — with print, PDF, Word and Excel export.
 
+![Screenshots](docs/screenshots.png)
+
 ## Features
 
 **Notes & checklists**

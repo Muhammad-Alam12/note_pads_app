@@ -79,8 +79,8 @@ Future<void> showTemplatePicker(BuildContext context) async {
   );
   if (t == null || !context.mounted) return;
   final store = context.read<AppStore>();
-  final isBlank = t.body.isEmpty;
-  final doc = store.createDoc(title: isBlank ? '' : t.name, content: t.render(DateTime.now()));
+  final (title, body) = t.split(DateTime.now());
+  final doc = store.createDoc(title: title, content: body);
   await push(context, DocEditor(doc: doc));
 }
 
@@ -131,7 +131,8 @@ class _DocsScreenState extends State<DocsScreen> {
                       avatar: Icon(templateIcon(t.icon), size: 18),
                       label: Text(t.name),
                       onPressed: () async {
-                        final d = store.createDoc(title: t.name, content: t.render(DateTime.now()));
+                        final (title, body) = t.split(DateTime.now());
+                        final d = store.createDoc(title: title, content: body);
                         await push(context, DocEditor(doc: d));
                       },
                     ),

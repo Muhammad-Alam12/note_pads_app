@@ -466,7 +466,12 @@ class NoteCard extends StatelessWidget {
           preview = ClipRect(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: compact ? 160 : 70),
-              child: IgnorePointer(child: MarkdownView(n.body, maxBlocks: compact ? 8 : 3)),
+              child: IgnorePointer(
+                child: SingleChildScrollView(
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: MarkdownView(n.body, maxBlocks: compact ? 8 : 3),
+                ),
+              ),
             ),
           );
       }

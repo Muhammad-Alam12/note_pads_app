@@ -9,6 +9,14 @@ class DocTemplate {
   final String description;
   final String body;
 
+  /// Title (from the first "# " heading) and body without that heading.
+  (String, String) split(DateTime now) {
+    final r = render(now);
+    final m = RegExp(r'^# (.+)\n').firstMatch(r);
+    if (m == null) return (body.isEmpty ? '' : name, r);
+    return (m.group(1)!.trim(), r.substring(m.end).trimLeft());
+  }
+
   String render(DateTime now) => body
       .replaceAll('{date}', DateFormat('EEEE, d MMMM yyyy').format(now))
       .replaceAll('{time}', DateFormat('h:mm a').format(now));

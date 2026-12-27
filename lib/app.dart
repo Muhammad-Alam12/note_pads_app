@@ -10,6 +10,7 @@ class NotePadsApp extends StatelessWidget {
 
   ThemeData _theme(Color seed, Brightness b) {
     final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: b);
+    final base = ThemeData(colorScheme: scheme, useMaterial3: true);
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
@@ -17,7 +18,11 @@ class NotePadsApp extends StatelessWidget {
         centerTitle: false,
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: scheme.onSurface),
+        titleTextStyle: base.textTheme.titleLarge?.copyWith(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurface,
+        ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
