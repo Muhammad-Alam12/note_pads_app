@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 
 import '../config/ad_ids.dart';
+import '../firebase_options.dart';
 
 /// Firebase Remote Config: every ad switch, every ad unit id, and the
 /// Terms / Privacy links live here so they can be changed without a new
@@ -35,7 +36,9 @@ class RemoteConfigService {
   /// Never throws and never waits longer than [timeout].
   static Future<void> init({Duration timeout = const Duration(seconds: 4)}) async {
     try {
-      if (Firebase.apps.isEmpty) await Firebase.initializeApp().timeout(timeout);
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(timeout);
+      }
       final rc = FirebaseRemoteConfig.instance;
       await rc.setConfigSettings(
         RemoteConfigSettings(fetchTimeout: timeout, minimumFetchInterval: const Duration(minutes: 30)),
