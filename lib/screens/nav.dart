@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
+import '../services/ad_service.dart';
 import '../services/auth_service.dart';
 import '../services/export_service.dart';
 import '../services/scan_service.dart';
@@ -16,8 +17,11 @@ import 'sheet_editor.dart';
 import 'sketch_screen.dart';
 import 'voice_note_screen.dart';
 
-Future<T?> push<T>(BuildContext context, Widget page) =>
-    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+Future<T?> push<T>(BuildContext context, Widget page) async {
+  await AdService.interstitial(AdSlot.navigation);
+  if (!context.mounted) return null;
+  return Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+}
 
 /// Confirms it's the owner: fingerprint/face when enabled, otherwise the PIN.
 /// With no PIN set, falls back to the phone's own screen lock if it has one.

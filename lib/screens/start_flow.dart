@@ -292,6 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       backgroundColor: Qalam.paper,
       resizeToAvoidBottomInset: true,
+      bottomNavigationBar: const AdBanner(AdSlot.bannerOnboarding),
       body: SafeArea(
         child: Column(
           children: [

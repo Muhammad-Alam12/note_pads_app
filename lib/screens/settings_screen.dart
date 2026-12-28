@@ -5,7 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../services/auth_service.dart';
+
+import 'package:url_launcher/url_launcher.dart';
+
 import '../services/ad_service.dart';
+import '../services/remote_config_service.dart';
 import '../services/backup_service.dart';
 import '../services/export_service.dart';
 import '../services/speech_service.dart';
@@ -421,6 +425,20 @@ class SettingsScreen extends StatelessWidget {
             ),
             isThreeLine: true,
           ),
+          if (RemoteConfigService.termsUrl.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Terms & conditions'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => _openLink(RemoteConfigService.termsUrl),
+            ),
+          if (RemoteConfigService.privacyUrl.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Privacy policy'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => _openLink(RemoteConfigService.privacyUrl),
+            ),
           const SizedBox(height: 24),
         ],
       ),
@@ -446,4 +464,13 @@ class _NotesView extends StatelessWidget {
   final NotesView view;
   @override
   Widget build(BuildContext context) => NotesScreen(initialView: view);
+}
+
+Future<void> _openLink(String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return;
+  AdService.skipNextResume();
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
 }

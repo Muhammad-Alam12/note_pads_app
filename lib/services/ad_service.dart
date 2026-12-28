@@ -6,21 +6,24 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../config/ad_ids.dart';
 import '../models.dart';
 import '../store.dart';
+import 'remote_config_service.dart';
 
 /// Every place an ad can appear. Each can be switched off in Settings.
 enum AdSlot {
   splash('App open on launch', AdKind.appOpen),
   resume('App open when you come back', AdKind.appOpen),
   onboarding('After onboarding', AdKind.interstitial),
+  navigation('Opening any screen', AdKind.interstitial),
+  action('Export, share & print', AdKind.interstitial),
   bottomNav('Bottom navigation tabs', AdKind.interstitial),
   quickCreate('Home quick create & Create menu', AdKind.interstitial),
   desk('Your desk tiles', AdKind.interstitial),
   newDocument('New document templates', AdKind.interstitial),
   expense('Expenses', AdKind.interstitial),
   khata('Khata', AdKind.interstitial),
+  bannerOnboarding('Banner: Onboarding', AdKind.banner),
   bannerHome('Banner: Home', AdKind.banner),
   bannerNotes('Banner: Notes & lists', AdKind.banner),
   bannerDocs('Banner: Documents & sheets', AdKind.banner),
@@ -31,16 +34,22 @@ enum AdSlot {
   const AdSlot(this.label, this.kind);
   final String label;
   final AdKind kind;
+
+  /// Firebase Remote Config key, e.g. bottomNav -> ad_bottom_nav.
+  String get remoteKey => 'ad_${name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}')}';
 }
 
 enum AdKind { appOpen, interstitial, banner }
 
-/// Google AdMob: app-open, interstitial and banner ads, with a master
-/// switch and a per-placement switch read from [AppSettings].
+/// Google AdMob: app-open, interstitial and banner ads. An ad shows only
+/// when Firebase Remote Config allows it (ads_enabled + `ad_<placement>`) and
+/// the user's own switches in Settings allow it. Ad unit ids also come from
+/// Remote Config. Everything is wrapped so ads can never crash the app.
 class AdService {
   static bool get supported => !kIsWeb && Platform.isAndroid;
   static AppSettings? _settings;
   static bool _ready = false;
+  static final Completer<void> _started = Completer<void>();
 
   static InterstitialAd? _inter;
   static bool _interLoading = false;
@@ -51,23 +60,41 @@ class AdService {
   static DateTime _lastFullScreen = DateTime.fromMillisecondsSinceEpoch(0);
   static DateTime _skipResumeUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// Minimum gap between two full-screen ads (keeps AdMob policy-safe).
-  static const gap = Duration(seconds: 30);
+  /// Minimum gap between two full-screen ads (Remote Config, default 30 s).
+  static Duration get gap {
+    final g = RemoteConfigService.getInt('ads_interstitial_gap_seconds');
+    return Duration(seconds: g < 0 ? 0 : g);
+  }
 
+  static String get _appOpenId => RemoteConfigService.getString('admob_app_open_id');
+  static String get _interstitialId => RemoteConfigService.getString('admob_interstitial_id');
+  static String get _bannerId => RemoteConfigService.getString('admob_banner_id');
+
+  /// Starts Firebase + AdMob in the background. Call after runApp; it
+  /// never blocks the first frame and never throws.
   static Future<void> init(AppSettings settings) async {
     _settings = settings;
-    if (!supported) return;
+    RemoteConfigService.addSlotKeys(AdSlot.values.map((e) => e.remoteKey));
     try {
-      await MobileAds.instance.initialize();
+      await RemoteConfigService.init();
+      if (!supported || !RemoteConfigService.getBool('ads_enabled')) return;
+      await MobileAds.instance.initialize().timeout(const Duration(seconds: 8));
       _ready = true;
-      _loadInterstitial();
-      _loadAppOpen();
-    } catch (_) {}
+      if (_anyOn(AdKind.interstitial)) _loadInterstitial();
+      if (_anyOn(AdKind.appOpen)) _loadAppOpen();
+    } catch (_) {
+      _ready = false;
+    } finally {
+      if (!_started.isCompleted) _started.complete();
+    }
   }
+
+  static bool _anyOn(AdKind k) => AdSlot.values.where((s) => s.kind == k).any(enabled);
 
   static bool enabled(AdSlot slot) {
     final s = _settings;
     if (!supported || !_ready || s == null) return false;
+    if (!RemoteConfigService.getBool('ads_enabled') || !RemoteConfigService.getBool(slot.remoteKey)) return false;
     return s.adsEnabled && !s.adsOff.contains(slot.name);
   }
 
@@ -78,20 +105,24 @@ class AdService {
   static void _loadInterstitial() {
     if (!_ready || _inter != null || _interLoading) return;
     _interLoading = true;
-    InterstitialAd.load(
-      adUnitId: AdIds.interstitial,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          _inter = ad;
-          _interLoading = false;
-        },
-        onAdFailedToLoad: (_) {
-          _interLoading = false;
-          Future.delayed(const Duration(seconds: 45), _loadInterstitial);
-        },
-      ),
-    );
+    try {
+      InterstitialAd.load(
+        adUnitId: _interstitialId,
+        request: const AdRequest(),
+        adLoadCallback: InterstitialAdLoadCallback(
+          onAdLoaded: (ad) {
+            _inter = ad;
+            _interLoading = false;
+          },
+          onAdFailedToLoad: (_) {
+            _interLoading = false;
+            Future.delayed(const Duration(seconds: 45), _loadInterstitial);
+          },
+        ),
+      );
+    } catch (_) {
+      _interLoading = false;
+    }
   }
 
   static void _loadAppOpen() {
@@ -100,21 +131,25 @@ class AdService {
     _open?.dispose();
     _open = null;
     _openLoading = true;
-    AppOpenAd.load(
-      adUnitId: AdIds.appOpen,
-      request: const AdRequest(),
-      adLoadCallback: AppOpenAdLoadCallback(
-        onAdLoaded: (ad) {
-          _open = ad;
-          _openLoadedAt = DateTime.now();
-          _openLoading = false;
-        },
-        onAdFailedToLoad: (_) {
-          _openLoading = false;
-          Future.delayed(const Duration(seconds: 60), _loadAppOpen);
-        },
-      ),
-    );
+    try {
+      AppOpenAd.load(
+        adUnitId: _appOpenId,
+        request: const AdRequest(),
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _open = ad;
+            _openLoadedAt = DateTime.now();
+            _openLoading = false;
+          },
+          onAdFailedToLoad: (_) {
+            _openLoading = false;
+            Future.delayed(const Duration(seconds: 60), _loadAppOpen);
+          },
+        ),
+      );
+    } catch (_) {
+      _openLoading = false;
+    }
   }
 
   static bool get _cooledDown => DateTime.now().difference(_lastFullScreen) >= gap;
@@ -153,7 +188,16 @@ class AdService {
   }
 
   /// Shows an app-open ad. On launch it waits up to [wait] for one to load.
-  static Future<void> appOpen(AdSlot slot, {Duration wait = Duration.zero}) async {
+  static Future<void> appOpen(AdSlot slot, {Duration? wait}) async {
+    if (!supported || _settings == null) return;
+    if (slot == AdSlot.splash) {
+      // On launch, give Firebase + AdMob a moment to start.
+      try {
+        await _started.future.timeout(const Duration(seconds: 5));
+      } catch (_) {}
+      wait ??= Duration(seconds: RemoteConfigService.getInt('ads_splash_wait_seconds').clamp(0, 8));
+    }
+    wait ??= Duration.zero;
     if (!enabled(slot) || _showing) return;
     if (slot == AdSlot.resume && (DateTime.now().isBefore(_skipResumeUntil) || !_cooledDown)) return;
     final until = DateTime.now().add(wait);
@@ -234,10 +278,15 @@ class _AdBannerState extends State<AdBanner> {
     _ad?.dispose();
     _ad = null;
     _loaded = false;
-    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(w);
+    AdSize? size;
+    try {
+      size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(w);
+    } catch (_) {
+      size = AdSize.banner;
+    }
     if (!mounted || size == null) return;
     final ad = BannerAd(
-      adUnitId: AdIds.banner,
+      adUnitId: AdService._bannerId,
       size: size,
       request: const AdRequest(),
       listener: BannerAdListener(
@@ -251,7 +300,12 @@ class _AdBannerState extends State<AdBanner> {
       ),
     );
     _ad = ad;
-    await ad.load();
+    try {
+      await ad.load();
+    } catch (_) {
+      ad.dispose();
+      if (mounted) setState(() => _ad = null);
+    }
   }
 
   @override

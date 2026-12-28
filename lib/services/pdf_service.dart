@@ -370,13 +370,15 @@ class PdfService {
     return _build('Khata Statement', '${p.name}  ·  generated ${dateTime(DateTime.now())}', body);
   }
 
-  static Future<void> printPdf(Uint8List bytes, String name) {
+  static Future<void> printPdf(Uint8List bytes, String name) async {
+    await AdService.interstitial(AdSlot.action);
     AdService.skipNextResume();
-    return Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
+    await Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
   }
 
-  static Future<void> sharePdf(Uint8List bytes, String name) {
+  static Future<void> sharePdf(Uint8List bytes, String name) async {
+    await AdService.interstitial(AdSlot.action);
     AdService.skipNextResume();
-    return Printing.sharePdf(bytes: bytes, filename: '${safeFileName(name, 'document')}.pdf');
+    await Printing.sharePdf(bytes: bytes, filename: '${safeFileName(name, 'document')}.pdf');
   }
 }

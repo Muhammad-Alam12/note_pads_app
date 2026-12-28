@@ -17,7 +17,6 @@ Future<void> main() async {
   SpeechService.defaultLocale = store.settings.speechLocale.isEmpty ? null : store.settings.speechLocale;
   ReminderService.init();
   BackupService.run(store);
-  AdService.init(store.settings);
   WidgetService.push(store);
   // Bill reminders for repeating expenses (9 AM on the next due day).
   for (final e in store.expenses.where((e) => e.repeats && !e.isIncome && e.nextDue != null)) {
@@ -33,4 +32,7 @@ Future<void> main() async {
     }
   }
   runApp(ChangeNotifierProvider.value(value: store, child: const NotePadsApp()));
+  // Firebase Remote Config + AdMob start after the first frame, so they can
+  // never stop the app from opening.
+  AdService.init(store.settings);
 }

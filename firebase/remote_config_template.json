@@ -1,0 +1,220 @@
+{
+  "conditions": [],
+  "parameters": {},
+  "parameterGroups": {
+    "Ads master": {
+      "description": "Turn every ad off or on at once",
+      "parameters": {
+        "ads_enabled": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Master switch: false hides every ad"
+        }
+      }
+    },
+    "Ad placements": {
+      "description": "Each ad placement on or off",
+      "parameters": {
+        "ad_splash": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "App open: App open on launch"
+        },
+        "ad_resume": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "App open: App open when you come back"
+        },
+        "ad_onboarding": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: After onboarding"
+        },
+        "ad_navigation": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Opening any screen"
+        },
+        "ad_action": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Export, share & print"
+        },
+        "ad_bottom_nav": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Bottom navigation tabs"
+        },
+        "ad_quick_create": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Home quick create & Create menu"
+        },
+        "ad_desk": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Your desk tiles"
+        },
+        "ad_new_document": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: New document templates"
+        },
+        "ad_expense": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Expenses"
+        },
+        "ad_khata": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Khata"
+        },
+        "ad_banner_onboarding": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Onboarding"
+        },
+        "ad_banner_home": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Home"
+        },
+        "ad_banner_notes": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Notes & lists"
+        },
+        "ad_banner_docs": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Documents & sheets"
+        },
+        "ad_banner_money": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Expenses & khata"
+        },
+        "ad_banner_habits": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Habits & Today"
+        },
+        "ad_banner_settings": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Banner: Settings"
+        }
+      }
+    },
+    "AdMob ids": {
+      "description": "Ad unit ids (Google test ids until replaced)",
+      "parameters": {
+        "admob_app_id": {
+          "defaultValue": {
+            "value": "ca-app-pub-3940256099942544~3347511713"
+          },
+          "valueType": "STRING",
+          "description": "Reference only: the App ID must also be set as ADMOB_APP_ID in android/gradle.properties (Android reads it at build time)"
+        },
+        "admob_app_open_id": {
+          "defaultValue": {
+            "value": "ca-app-pub-3940256099942544/9257395921"
+          },
+          "valueType": "STRING",
+          "description": "App open ad unit id"
+        },
+        "admob_interstitial_id": {
+          "defaultValue": {
+            "value": "ca-app-pub-3940256099942544/1033173712"
+          },
+          "valueType": "STRING",
+          "description": "Interstitial ad unit id"
+        },
+        "admob_banner_id": {
+          "defaultValue": {
+            "value": "ca-app-pub-3940256099942544/9214589741"
+          },
+          "valueType": "STRING",
+          "description": "Banner ad unit id"
+        }
+      }
+    },
+    "Ad timing": {
+      "description": "Frequency",
+      "parameters": {
+        "ads_interstitial_gap_seconds": {
+          "defaultValue": {
+            "value": "30"
+          },
+          "valueType": "NUMBER",
+          "description": "Minimum seconds between two full-screen ads"
+        },
+        "ads_splash_wait_seconds": {
+          "defaultValue": {
+            "value": "4"
+          },
+          "valueType": "NUMBER",
+          "description": "How long the splash waits for the app open ad (0-8)"
+        }
+      }
+    },
+    "Links": {
+      "description": "Legal links shown in Settings > About (hidden while empty)",
+      "parameters": {
+        "terms_url": {
+          "defaultValue": {
+            "value": "https://your-site.com/terms"
+          },
+          "valueType": "STRING",
+          "description": "Terms & conditions URL"
+        },
+        "privacy_url": {
+          "defaultValue": {
+            "value": "https://your-site.com/privacy"
+          },
+          "valueType": "STRING",
+          "description": "Privacy policy URL"
+        }
+      }
+    }
+  }
+}

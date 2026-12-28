@@ -22,6 +22,7 @@ class ExportService {
   }
 
   static Future<void> _share(File f, String subject) async {
+    await AdService.interstitial(AdSlot.action);
     AdService.skipNextResume();
     await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], subject: subject));
   }
@@ -29,6 +30,7 @@ class ExportService {
   static Future<void> shareFile(String path, String subject) => _share(File(path), subject);
 
   static Future<void> shareText(String text, {String? subject}) async {
+    await AdService.interstitial(AdSlot.action);
     AdService.skipNextResume();
     await SharePlus.instance.share(ShareParams(text: text, subject: subject));
   }
