@@ -134,6 +134,11 @@ class ExportService {
       if (s.underline) x = '<u>$x</u>';
       if (s.strike) x = '<s>$x</s>';
       if (s.code) x = '<code>$x</code>';
+      String hex(int v) => '#${(v & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+      if (s.color != null) x = '<span style="color:${hex(textArgb[s.color] ?? 0xFFE03A3A)}">$x</span>';
+      if (s.highlight != null) {
+        x = '<span style="background:${hex(highlightArgb[s.highlight] ?? 0xFFFFE58A)}">$x</span>';
+      }
       return x;
     }).join();
     final b = StringBuffer()

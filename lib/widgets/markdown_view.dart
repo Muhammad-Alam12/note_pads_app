@@ -57,7 +57,16 @@ class MarkdownView extends StatefulWidget {
                           ? TextDecoration.lineThrough
                           : null,
                       fontFamily: s.code ? 'monospace' : null,
-                      backgroundColor: s.code ? cs.surfaceContainerHighest : null,
+                      color: s.highlight != null
+                          ? const Color(0xFF1F2B4D)
+                          : s.color != null
+                          ? Color(textArgb[s.color] ?? 0xFFE03A3A)
+                          : null,
+                      backgroundColor: s.highlight != null
+                          ? Color(highlightArgb[s.highlight] ?? 0xFFFFE58A)
+                          : s.code
+                          ? cs.surfaceContainerHighest
+                          : null,
                     ),
                   ),
           )

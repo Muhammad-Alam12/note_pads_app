@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../utils/markdown.dart' show colorKeys, colorNames, highlightArgb, textArgb;
+
 /// Undo / redo history for a text controller.
 class TextHistory {
   TextHistory(this.controller) {
@@ -81,6 +83,37 @@ class TextOps {
     c.value = TextEditingValue(
       text: newText,
       selection: TextSelection(baseOffset: s.start + left.length, extentOffset: s.start + left.length + inner.length),
+    );
+  }
+
+  /// Highlights ([pen] '==') or colours ([pen] '!!') the selection with
+  /// colour [key]; a null key removes that pen's colour from the selection.
+  void colorize(String pen, String? key) {
+    final s = _sel;
+    final text = c.text;
+    final re = RegExp('${RegExp.escape(pen)}\\{[a-z]\\}(.+?)${RegExp.escape(pen)}');
+    // Widen the selection to any coloured span it touches so recolouring works.
+    var start = s.start, end = s.end;
+    for (final m in re.allMatches(text)) {
+      if (m.start <= end && m.end >= start && !(s.isCollapsed && (s.start == m.start || s.start == m.end))) {
+        if (m.start < start) start = m.start;
+        if (m.end > end) end = m.end;
+      }
+    }
+    var inner = text.substring(start, end).replaceAllMapped(re, (m) => m.group(1)!);
+    if (key == null) {
+      c.value = TextEditingValue(
+        text: text.replaceRange(start, end, inner),
+        selection: TextSelection(baseOffset: start, extentOffset: start + inner.length),
+      );
+      return;
+    }
+    if (inner.isEmpty) inner = 'text';
+    final open = '$pen{$key}';
+    final out = '$open$inner$pen';
+    c.value = TextEditingValue(
+      text: text.replaceRange(start, end, out),
+      selection: TextSelection(baseOffset: start + open.length, extentOffset: start + open.length + inner.length),
     );
   }
 
@@ -189,6 +222,8 @@ class FormatToolbar extends StatelessWidget {
               b(Icons.format_italic, 'Italic', () => ops.wrap('*')),
               b(Icons.format_underline, 'Underline', () => ops.wrap('__')),
               b(Icons.format_strikethrough, 'Strikethrough', () => ops.wrap('~~')),
+              b(Icons.border_color_outlined, 'Highlight', () => pickPenColor(context, ops, '==')),
+              b(Icons.format_color_text, 'Text colour', () => pickPenColor(context, ops, '!!')),
               t('H1', 'Heading 1', () => ops.linePrefix('# ')),
               t('H2', 'Heading 2', () => ops.linePrefix('## ')),
               t('H3', 'Heading 3', () => ops.linePrefix('### ')),
@@ -215,4 +250,83 @@ class FormatToolbar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Small sheet of colour dots for the highlighter ('==') or text pen ('!!').
+Future<void> pickPenColor(BuildContext context, TextOps ops, String pen) async {
+  final hl = pen == '==';
+  final sel = ops.c.selection;
+  final key = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(hl ? 'Highlight' : 'Text colour', style: const TextStyle(fontFamily: 'DMSerifDisplay', fontSize: 22)),
+            const SizedBox(height: 4),
+            Text(
+              hl ? 'Mark important words like a highlighter pen.' : 'Write the selected words in colour.',
+              style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
+              children: [
+                for (final k in colorKeys)
+                  Tooltip(
+                    message: colorNames[k]!,
+                    child: InkResponse(
+                      key: ValueKey('pen-$pen-$k'),
+                      onTap: () => Navigator.pop(ctx, k),
+                      radius: 28,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(hl ? highlightArgb[k]! : textArgb[k]!),
+                          border: Border.all(color: Colors.black12),
+                        ),
+                        child: Text(
+                          'A',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: hl ? const Color(0xFF1F2B4D) : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Tooltip(
+                  message: 'Remove',
+                  child: InkResponse(
+                    onTap: () => Navigator.pop(ctx, ''),
+                    radius: 28,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Theme.of(ctx).colorScheme.outline),
+                      ),
+                      child: const Icon(Icons.format_color_reset_outlined, size: 20),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (key == null) return;
+  if (sel.isValid) ops.c.selection = sel;
+  ops.colorize(pen, key.isEmpty ? null : key);
 }

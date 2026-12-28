@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../utils/markdown.dart' show highlightArgb, textArgb;
+
 /// A text controller that shows markdown formatting live while typing:
 /// headings get bigger, **bold** is bold, __underline__ is underlined, etc.
 /// The markers stay in the text (so saving/exporting keeps working) but are
@@ -10,7 +12,9 @@ class RichMarkdownController extends TextEditingController {
   /// When true, the line with the cursor shows faded markers.
   final bool showMarkersWhileEditing;
 
-  static final _inline = RegExp(r'(\*\*(.+?)\*\*)|(__(.+?)__)|(~~(.+?)~~)|(`([^`]+?)`)|(\*([^*\s][^*]*?)\*)');
+  static final _inline = RegExp(
+    r'(\*\*(.+?)\*\*)|(__(.+?)__)|(~~(.+?)~~)|(`([^`]+?)`)|(\*([^*\s][^*]*?)\*)|(==\{([a-z])\}(.+?)==)|(!!\{([a-z])\}(.+?)!!)',
+  );
 
   @override
   TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
@@ -137,16 +141,28 @@ class RichMarkdownController extends TextEditingController {
         open = '`';
         inner = m.group(8)!;
         st = style.copyWith(fontFamily: 'monospace', backgroundColor: cs.onSurface.withValues(alpha: 0.08));
-      } else {
+      } else if (m.group(9) != null) {
         open = '*';
         inner = m.group(10)!;
         st = style.copyWith(fontStyle: FontStyle.italic);
+      } else if (m.group(11) != null) {
+        open = '=={${m.group(12)}}';
+        inner = m.group(13)!;
+        st = style.copyWith(
+          color: const Color(0xFF1F2B4D),
+          backgroundColor: Color(highlightArgb[m.group(12)] ?? 0xFFFFE58A),
+        );
+      } else {
+        open = '!!{${m.group(15)}}';
+        inner = m.group(16)!;
+        st = style.copyWith(color: Color(textArgb[m.group(15)] ?? 0xFFE03A3A));
       }
+      final close = open.length > 2 ? open.substring(0, 2) : open;
       final mk = marker.fontSize == 0.01 ? marker : marker.copyWith(fontSize: (style.fontSize ?? 16) * 0.8);
       out.add(TextSpan(text: open, style: mk));
       // allow nesting, e.g. **__bold underline__**
       _inlineSpans(inner, st, marker, cs, out);
-      out.add(TextSpan(text: open, style: mk));
+      out.add(TextSpan(text: close, style: mk));
       last = m.end;
     }
     if (last < s.length) out.add(TextSpan(text: s.substring(last), style: style));

@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:note_pads_app/widgets/format_toolbar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:note_pads_app/models.dart';
 import 'package:note_pads_app/screens/sheet_editor.dart' show parseCsv;
@@ -223,5 +225,22 @@ void main() {
     expect(b.method, 'JazzCash');
     expect(b.merchant, 'Ali Khan');
     expect(parseTransactionSms('Meeting at 5 pm'), isNull);
+  });
+
+  test('highlight and text colour parse, strip and toggle', () {
+    final sp = parseInline('a =={y}key **word**== and !!{r}red!! end');
+    expect(sp.where((x) => x.highlight == 'y').map((x) => x.text).join(), 'key word');
+    expect(sp.firstWhere((x) => x.text == 'word').bold, isTrue);
+    expect(sp.firstWhere((x) => x.text == 'red').color, 'r');
+    expect(stripColorMarks('=={g}hi== !!{b}there!!'), 'hi there');
+    final c = TextEditingController(text: 'hello world');
+    c.selection = const TextSelection(baseOffset: 6, extentOffset: 11);
+    final ops = TextOps(c);
+    ops.colorize('==', 'y');
+    expect(c.text, 'hello =={y}world==');
+    ops.colorize('==', 'g');
+    expect(c.text, 'hello =={g}world==');
+    ops.colorize('==', null);
+    expect(c.text, 'hello world');
   });
 }

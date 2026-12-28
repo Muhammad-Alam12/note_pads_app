@@ -25,7 +25,12 @@ class PdfService {
         ? pw.TextDecoration.lineThrough
         : null,
     font: s.code ? pw.Font.courier() : null,
-    background: s.code ? const pw.BoxDecoration(color: PdfColors.grey200) : null,
+    color: s.color != null && s.highlight == null ? PdfColor.fromInt(textArgb[s.color] ?? 0xFFE03A3A) : null,
+    background: s.highlight != null
+        ? pw.BoxDecoration(color: PdfColor.fromInt(highlightArgb[s.highlight] ?? 0xFFFFE58A))
+        : s.code
+        ? const pw.BoxDecoration(color: PdfColors.grey200)
+        : null,
   );
 
   static final _rtl = RegExp(r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]');

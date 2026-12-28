@@ -1,3 +1,5 @@
+import 'utils/markdown.dart' show stripColorMarks;
+
 // Data models for NotePads Pro. Everything is plain Dart with JSON
 // (de)serialisation so the whole app state can be saved as one file and
 // exported / restored as a backup.
@@ -107,9 +109,9 @@ class Note {
     switch (type) {
       case NoteType.checklist:
         final list = items.map((i) => '${i.done ? '[x]' : '[ ]'} ${i.text}');
-        return [if (body.isNotEmpty) body, ...list].join('\n');
+        return stripColorMarks([if (body.isNotEmpty) body, ...list].join('\n'));
       default:
-        return body;
+        return stripColorMarks(body);
     }
   }
 

@@ -21,9 +21,17 @@ class MdSpan {
     this.strike = false,
     this.code = false,
     this.link = false,
+    this.highlight,
+    this.color,
   });
   final String text;
   final bool bold, italic, underline, strike, code;
+
+  /// Highlighter colour key (r o y g b p) from =={y}text==, or null.
+  final String? highlight;
+
+  /// Text colour key from !!{r}text!!, or null.
+  final String? color;
 
   /// A [[Note title]] link to another note.
   final bool link;
@@ -77,10 +85,34 @@ List<MdBlock> parseMarkdown(String src) {
   return out;
 }
 
+/// Colour keys used by the highlighter and the text-colour pen.
+const colorKeys = ['y', 'g', 'b', 'p', 'o', 'r'];
+const colorNames = {'y': 'Yellow', 'g': 'Green', 'b': 'Blue', 'p': 'Pink', 'o': 'Orange', 'r': 'Red'};
+
+/// Soft highlighter fills (ARGB).
+const highlightArgb = {
+  'y': 0xFFFFE58A,
+  'g': 0xFFBDEBC4,
+  'b': 0xFFBFDDFB,
+  'p': 0xFFF8C6DC,
+  'o': 0xFFFFD2A6,
+  'r': 0xFFFFB8B3,
+};
+
+/// Strong text colours (ARGB), readable on paper and on dark backgrounds.
+const textArgb = {'y': 0xFFC98A00, 'g': 0xFF2E9E4F, 'b': 0xFF2F7BE0, 'p': 0xFFD63B8A, 'o': 0xFFE57B14, 'r': 0xFFE03A3A};
+
+final _colorSpan = RegExp(r'(==|!!)\{([a-z])\}(.+?)\1');
+
+/// Removes highlight / colour markers, keeping the words.
+String stripColorMarks(String s) => s.replaceAllMapped(_colorSpan, (m) => m.group(3)!);
+
 /// Parses **bold**, *italic*, __underline__, ~~strike~~ and `code`.
 List<MdSpan> parseInline(String text) {
   final spans = <MdSpan>[];
-  final re = RegExp(r'(\*\*(.+?)\*\*)|(__(.+?)__)|(~~(.+?)~~)|(`(.+?)`)|(\*(.+?)\*)|(\[\[(.+?)\]\])');
+  final re = RegExp(
+    r'(\*\*(.+?)\*\*)|(__(.+?)__)|(~~(.+?)~~)|(`(.+?)`)|(\*(.+?)\*)|(\[\[(.+?)\]\])|(==\{([a-z])\}(.+?)==)|(!!\{([a-z])\}(.+?)!!)',
+  );
   var last = 0;
   for (final m in re.allMatches(text)) {
     if (m.start > last) spans.add(MdSpan(text.substring(last, m.start)));
@@ -96,12 +128,33 @@ List<MdSpan> parseInline(String text) {
       spans.add(MdSpan(m.group(10)!, italic: true));
     } else if (m.group(12) != null) {
       spans.add(MdSpan(m.group(12)!, link: true));
+    } else if (m.group(15) != null) {
+      // nested formatting inside a highlight keeps its own style
+      for (final x in parseInline(m.group(15)!)) {
+        spans.add(_with(x, highlight: m.group(14)));
+      }
+    } else if (m.group(18) != null) {
+      for (final x in parseInline(m.group(18)!)) {
+        spans.add(_with(x, color: m.group(17)));
+      }
     }
     last = m.end;
   }
   if (last < text.length) spans.add(MdSpan(text.substring(last)));
   return spans;
 }
+
+MdSpan _with(MdSpan s, {String? highlight, String? color}) => MdSpan(
+  s.text,
+  bold: s.bold,
+  italic: s.italic,
+  underline: s.underline,
+  strike: s.strike,
+  code: s.code,
+  link: s.link,
+  highlight: highlight ?? s.highlight,
+  color: color ?? s.color,
+);
 
 /// Titles of notes linked with [[Title]] in [src].
 Set<String> noteLinks(String src) => RegExp(r'\[\[(.+?)\]\]').allMatches(src).map((m) => m.group(1)!.trim()).toSet();
