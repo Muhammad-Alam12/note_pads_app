@@ -52,6 +52,20 @@
           "valueType": "BOOLEAN",
           "description": "Interstitial: Export, share & print"
         },
+        "ad_new_note": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Creating a new note"
+        },
+        "ad_save": {
+          "defaultValue": {
+            "value": "true"
+          },
+          "valueType": "BOOLEAN",
+          "description": "Interstitial: Saving (notes, expenses, khata)"
+        },
         "ad_bottom_nav": {
           "defaultValue": {
             "value": "true"

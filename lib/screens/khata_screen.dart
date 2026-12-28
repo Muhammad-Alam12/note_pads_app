@@ -378,6 +378,7 @@ class PartyScreen extends StatelessWidget {
                       }
                       SpeechService.stop();
                       Navigator.pop(ctx);
+                      AdService.interstitial(AdSlot.save);
                     },
                     child: const Text('Save'),
                   ),

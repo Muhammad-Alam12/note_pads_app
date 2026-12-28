@@ -56,6 +56,7 @@ Future<void> openPrivateNotes(BuildContext context) async {
 Future<void> openNote(BuildContext context, Note n) async {
   if (!await unlockNote(context, n)) return;
   if (!context.mounted) return;
+  final before = n.updated;
   switch (n.type) {
     case NoteType.voice:
       await push(context, VoiceNoteScreen(note: n));
@@ -64,10 +65,14 @@ Future<void> openNote(BuildContext context, Note n) async {
     default:
       await push(context, NoteEditor(note: n));
   }
+  // The note was saved (edited) when the editor closed.
+  if (n.updated != before) AdService.interstitial(AdSlot.save);
 }
 
 Future<void> newNote(BuildContext context, NoteType type, {String? label, String body = '', String folder = ''}) async {
   final store = context.read<AppStore>();
+  await AdService.interstitial(AdSlot.newNote);
+  if (!context.mounted) return;
   final n = Note(id: newId(), type: type, body: body, folder: folder);
   if (type == NoteType.checklist) n.items.add(ChecklistItem(text: ''));
   if (label != null) n.labels.add(label);

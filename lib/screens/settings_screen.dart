@@ -276,60 +276,6 @@ class SettingsScreen extends StatelessWidget {
               },
             ),
           ),
-          const SectionTitle('Ads'),
-          SwitchListTile(
-            secondary: const Icon(Icons.campaign_outlined),
-            title: const Text('Show ads'),
-            subtitle: const Text('Turn every ad on or off'),
-            value: s.adsEnabled,
-            onChanged: (v) {
-              s.adsEnabled = v;
-              store.changed();
-            },
-          ),
-          ExpansionTile(
-            leading: const Icon(Icons.tune_rounded),
-            title: const Text('Choose where ads appear'),
-            subtitle: Text(
-              '${AdSlot.values.where((x) => !s.adsOff.contains(x.name)).length} of ${AdSlot.values.length} on',
-            ),
-            enabled: s.adsEnabled,
-            children: [
-              for (final kind in AdKind.values) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      switch (kind) {
-                        AdKind.appOpen => 'APP OPEN ADS',
-                        AdKind.interstitial => 'FULL-SCREEN ADS',
-                        AdKind.banner => 'BANNER ADS',
-                      },
-                      style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                for (final slot in AdSlot.values.where((x) => x.kind == kind))
-                  SwitchListTile(
-                    dense: true,
-                    title: Text(slot.label.replaceFirst('Banner: ', '')),
-                    value: s.adsEnabled && !s.adsOff.contains(slot.name),
-                    onChanged: s.adsEnabled
-                        ? (v) {
-                            v ? s.adsOff.remove(slot.name) : s.adsOff.add(slot.name);
-                            store.changed();
-                          }
-                        : null,
-                  ),
-              ],
-            ],
-          ),
           const SectionTitle('Money'),
           ListTile(
             leading: const Icon(Icons.currency_exchange),

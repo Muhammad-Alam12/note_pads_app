@@ -17,6 +17,8 @@ enum AdSlot {
   onboarding('After onboarding', AdKind.interstitial),
   navigation('Opening any screen', AdKind.interstitial),
   action('Export, share & print', AdKind.interstitial),
+  newNote('Creating a new note', AdKind.interstitial),
+  save('Saving (notes, expenses, khata)', AdKind.interstitial),
   bottomNav('Bottom navigation tabs', AdKind.interstitial),
   quickCreate('Home quick create & Create menu', AdKind.interstitial),
   desk('Your desk tiles', AdKind.interstitial),
@@ -94,8 +96,8 @@ class AdService {
   static bool enabled(AdSlot slot) {
     final s = _settings;
     if (!supported || !_ready || s == null) return false;
-    if (!RemoteConfigService.getBool('ads_enabled') || !RemoteConfigService.getBool(slot.remoteKey)) return false;
-    return s.adsEnabled && !s.adsOff.contains(slot.name);
+    // Controlled only from Firebase Remote Config.
+    return RemoteConfigService.getBool('ads_enabled') && RemoteConfigService.getBool(slot.remoteKey);
   }
 
   /// Call before leaving the app on purpose (camera, file picker, share

@@ -658,6 +658,7 @@ Future<void> showExpenseForm(BuildContext context, {Expense? existing, Expense? 
                         }
                         SpeechService.stop();
                         Navigator.pop(ctx);
+                        AdService.interstitial(AdSlot.save);
                       },
                       child: const Text('Save'),
                     ),
