@@ -50,6 +50,16 @@ jobs:
       - name: Build universal APK
         run: flutter build apk --release
 
+      - name: Build app bundle (AAB, debug-signed; re-sign with upload key)
+        run: flutter build appbundle --release
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: notepads-pro-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
       - name: Upload arm64-v8a APK (most phones)
         uses: actions/upload-artifact@v4
         with:
